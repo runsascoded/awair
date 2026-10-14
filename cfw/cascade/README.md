@@ -10,7 +10,7 @@ Companion to:
 
 - `cfw/serve/` — reads shards, serves `GET /q`.
 - `cfw/monitor/` — HEADs raw shards, sends Pushover alerts on freshness gaps.
-- Lambda ×4 devices — owns the current raw daily tip. Cascade reconciles closed S3 months into daily raw tiles, including valid empty days, then consolidates monthly raw and builds coarser tiers.
+- Lambda ×4 devices — owns the current raw daily tip. Cascade reconciles closed original months into daily raw tiles, including valid empty days, then consolidates monthly raw and builds coarser tiers.
 
 Spec: `specs/cfw-cascade.md`.
 
@@ -23,7 +23,7 @@ Spec: `specs/cfw-cascade.md`.
 
 ## Closed source reconciliation
 
-Missing or invalidated monthly raw shards are reconciled from `RAW_SOURCE_ROOT` (default `https://380nwk.s3.amazonaws.com`). A valid closed month establishes which daily tiles are empty; failed or absent source responses never establish completeness. The source snapshot under `raw/_sources/YYYY-MM.json` records the ETag and confirmed measurement gaps, which `/health` exposes separately from processing coverage.
+Missing or invalidated monthly raw shards are reconciled from `RAW_SOURCE_ROOT` (prepared config: `r2://awair/source`). Private originals are read through the native R2 binding; the HTTP source path remains available during the transition. The config must be deployed according to [the source migration procedure][source-migration]. A valid closed month establishes which daily tiles are empty; failed or absent source responses never establish completeness. The source snapshot under `raw/_sources/YYYY-MM.json` records the ETag and confirmed measurement gaps, which `/health` exposes separately from processing coverage.
 
 Every downstream write requires complete, current expected inputs. Old partial R2 bodies cannot substitute for missing or invalidated registered shards. Reconciliation invalidates overlapping rollups before and after daily writes, so the normal cron rebuilds all affected tiers. Repairs can span multiple budgeted ticks; source evidence is published only after all daily writes succeed. Reconciled sources are subsequently checked with conditional GETs for historical source repairs. See [the sparse consolidation specification][sparse-consolidation].
 
@@ -118,7 +118,7 @@ open 'https://air.rbw.sh/?x=4px&d=+desk+br+rt&y=tcaA&s=2h&t=-1d'
 Devices live in the D1 `devices` table (Phase 1b). Refresh flow:
 
 ```bash
-# 1. Refresh the S3 parquet cache from Awair's API (rate-limited by upstream).
+# 1. Refresh the selected source store's cache from Awair's API.
 awair api devices --refresh
 
 # 2. Regenerate + apply the D1 seed. Idempotent UPSERTs; safe to re-run.
@@ -210,3 +210,4 @@ and validates/clamps every field (`src/events.ts`). Rows are anomalies only,
 so the table stays small.
 
 [sparse-consolidation]: ../../specs/done/sparse-consolidation.md
+[source-migration]: ../../specs/s3-to-r2-migration.md

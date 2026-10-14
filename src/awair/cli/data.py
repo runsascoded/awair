@@ -3,19 +3,18 @@
 from __future__ import annotations
 
 import pandas as pd
-from click import echo, option
+from click import ClickException, echo, option
 
 from ..dt import dt_range_opts
+from ..source import copy_verified, list_objects, read_parquet, write_parquet
 from ..storage import ParquetStorage
 from .base import awair
 from .common_opts import device_id_opt
 from .config import (
     data_path_opt,
     err,
-    get_data_base_path,
     list_monthly_files,
     load_monthly_data,
-    resolve_device_by_name_or_id,
 )
 
 
@@ -23,6 +22,80 @@ from .config import (
 def data():
     """Analyze archived data."""
     pass
+
+
+@data.command('migrate-source')
+@option('-a', '--include-open', is_flag=True, help='Also copy the open month snapshot; it is not a final cutover checkpoint.')
+@option('-c', '--include-cache', is_flag=True, help='Also copy the devices.parquet cache byte-for-byte.')
+@option('-i', '--device-id', type=int, help='Copy originals only for this device (for a serialized live cutover).')
+@option('-k', '--checkpoint-root', type=str, help='Private R2 source/_checkpoints prefix required when replacing an open month.')
+@option('-n', '--dry-run', is_flag=True, help='List planned copies without reading Parquet contents or writing objects.')
+@option('-o', '--output', type=str, required=True, help='Local JSON receipt path (written after each verified copy).')
+@option('-r', '--replace-open', is_flag=True, help='Conditionally replace a differing open month after checkpointing its old bytes.')
+@option('-s', '--source-root', default='s3://380nwk', show_default=True)
+@option('-t', '--target-root', default='r2://awair/source', show_default=True)
+def migrate_source(
+    include_open: bool,
+    include_cache: bool,
+    device_id: int | None,
+    checkpoint_root: str | None,
+    dry_run: bool,
+    output: str,
+    replace_open: bool,
+    source_root: str,
+    target_root: str,
+) -> None:
+    """Copy lossless monthly source files byte-for-byte with verification.
+
+    Existing identical destinations are reused. Differing destinations and
+    source changes are refused. Pyramid shards and legacy backups are excluded.
+    """
+    import json
+    import re
+    from datetime import datetime, timezone
+    from pathlib import Path
+
+    current_month = datetime.now(timezone.utc).strftime('%Y-%m')
+    source_root, target_root = source_root.rstrip('/'), target_root.rstrip('/')
+    if source_root == target_root:
+        raise ClickException('Source and target roots must differ')
+    if replace_open and (not include_open or checkpoint_root is None):
+        raise ClickException('--replace-open requires --include-open and --checkpoint-root')
+    if checkpoint_root is not None and not replace_open:
+        raise ClickException('--checkpoint-root requires --replace-open')
+    objects = list_objects(source_root)
+    planned = []
+    for obj in sorted(objects, key=lambda row: row['path']):
+        relative = obj['path'].removeprefix(source_root + '/')
+        match = re.fullmatch(r'awair-(\d+)/(\d{4}-(?:0[1-9]|1[0-2]))\.parquet', relative)
+        cache = include_cache and relative == 'devices.parquet'
+        if not cache and (match is None or (device_id is not None and int(match[1]) != device_id) or match[2] > current_month or (match[2] == current_month and not include_open)):
+            continue
+        planned.append({
+            'source': obj['path'], 'target': f'{target_root}/{relative}', 'bytes': obj['Size'], 'etag': obj['ETag'],
+            **({'last_modified': obj['LastModified'].isoformat()} if 'LastModified' in obj else {}),
+        })
+    receipt = Path(output)
+    receipt.parent.mkdir(parents=True, exist_ok=True)
+    results = []
+    document = {
+        'dry_run': dry_run, 'include_open': include_open, 'include_cache': include_cache, 'planned_objects': len(planned),
+        'complete': False, 'objects': results,
+    }
+    receipt.write_text(json.dumps(document, indent=2) + '\n')
+    for row in planned:
+        if dry_run:
+            result = {**row, 'outcome': 'planned'}
+        else:
+            result = copy_verified(
+                row['source'], row['target'], expected_etag=row['etag'], source_last_modified=row.get('last_modified'),
+                checkpoint_root=checkpoint_root if replace_open and row['source'].endswith(f'/{current_month}.parquet') else None,
+            )
+        results.append(result)
+        receipt.write_text(json.dumps(document, indent=2) + '\n')
+        echo(json.dumps(result))
+    document['complete'] = True
+    receipt.write_text(json.dumps(document, indent=2) + '\n')
 
 
 def load_device_data(device_id: str | None, data_path: str) -> tuple[pd.DataFrame, str, bool]:
@@ -35,32 +108,14 @@ def load_device_data(device_id: str | None, data_path: str) -> tuple[pd.DataFram
     Returns:
         Tuple of (DataFrame, source_description, is_monthly)
     """
-    import re
-
-    # If device_id not provided, try to extract from data_path
-    # Pattern: awair-{deviceId}.parquet or awair-{deviceId}/
-    if device_id is None:
-        match = re.search(r'awair-(\d+)(?:\.parquet|/|$)', data_path)
-        if match:
-            device_id = match.group(1)
-
-    # Try monthly files first
-    if device_id is not None:
-        if isinstance(device_id, str):
-            try:
-                _, device_id_int = resolve_device_by_name_or_id(device_id)
-            except ValueError:
-                device_id_int = int(device_id)
-        else:
-            device_id_int = device_id
-
-        base_path = get_data_base_path(device_id_int)
-        monthly_files = list_monthly_files(base_path)
-
-        if monthly_files:
-            df = load_monthly_data(base_path)
-            source = f'{base_path}/ ({len(monthly_files)} monthly files)'
-            return df, source, True
+    # The option callback already resolves the selected device. Honor an
+    # explicit path instead of redirecting a private R2 path to the default S3 root.
+    base_path = data_path.removesuffix('.parquet')
+    monthly_files = list_monthly_files(base_path)
+    if monthly_files:
+        df = load_monthly_data(base_path)
+        source = f'{base_path}/ ({len(monthly_files)} monthly files)'
+        return df, source, True
 
     # Fall back to single file
     storage = ParquetStorage(data_path)
@@ -99,7 +154,7 @@ def info(device_id: str | None, data_path: str):
         echo('\nMonthly files:')
         for f in monthly_files:
             month_name = f.split('/')[-1].replace('.parquet', '')
-            month_df = pd.read_parquet(f)
+            month_df = read_parquet(f)
             echo(f'  {month_name}: {len(month_df):,} records')
 
 
@@ -302,7 +357,7 @@ def shard(device_id: str | None, data_path: str, dry_run: bool, row_group_size: 
             write_df = group_df.drop(columns=['year_month']).sort_values('timestamp').reset_index(drop=True)
 
             # Write to monthly file
-            write_df.to_parquet(output_path, index=False, engine='pyarrow', row_group_size=row_group_size)
+            write_parquet(write_df, output_path, etag=None, engine='pyarrow', row_group_size=row_group_size)
             echo(f'    Wrote: {output_path}')
 
     total_records = len(df)

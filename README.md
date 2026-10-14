@@ -70,14 +70,9 @@ Configure your Awair device via:
   - `awair data info -i "^Awair 2$"` (exact regex match)
 
 ### Data Storage Location
-Configure default data file path via:
-- Environment variable: `export AWAIR_DATA_PATH="s3://your-bucket/awair-17617.parquet"` (explicit path)
-- Local file: `echo "s3://your-bucket/awair-17617.parquet" > .awair-data-path`
-- User config: `echo "s3://your-bucket/awair-17617.parquet" > ~/.awair/data-path`
-- Path template: `export AWAIR_DATA_PATH_TEMPLATE="s3://your-bucket/awair-{device_id}.parquet"`
-  - Automatically interpolates `{device_id}` from device configuration
-  - Default template: `s3://380nwk/awair-{device_id}.parquet`
-  - Useful for multi-device setups where you switch between devices
+Select the original-data store with `AWAIR_SOURCE_ROOT` (for example, `r2://awair/source` for private R2). `AWAIR_S3_ROOT` remains a fallback, followed by the transitional default `s3://380nwk`. Monthly originals live at `awair-{device_id}/YYYY-MM.parquet`, and the device cache is `devices.parquet`. Explicit CLI `-d` paths also support local files, S3, and R2. The derived R2 pyramid has its own configuration and is not a lossless original-data archive.
+
+The [source migration specification] records the applied historical copies, verification, and pending live cutover. Deployment/recovery details are in [the Lambda README].
 
 ## Usage
 
@@ -332,3 +327,5 @@ MIT License - see LICENSE file for details.
 [Awair]: https://www.getawair.com/
 [API]: https://docs.developer.getawair.com/
 [air.rbw.sh]: https://air.rbw.sh
+[source migration specification]: specs/s3-to-r2-migration.md
+[the Lambda README]: src/awair/lmbda/README.md

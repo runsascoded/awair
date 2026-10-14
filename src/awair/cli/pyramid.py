@@ -22,9 +22,10 @@ from ..pyramid.builder import (
 )
 from ..pyramid.config import PyramidConfig, Tier
 from ..pyramid.io import head, read_parquet, write_parquet
+from ..source import read_parquet as read_original
 from .base import awair
 from .common_opts import device_id_opt
-from .config import resolve_device_by_name_or_id
+from .config import get_data_base_path, list_monthly_files, resolve_device_by_name_or_id
 
 DEFAULT_OUT_BASE = 'tmp'
 
@@ -45,14 +46,14 @@ def pyramid():
 @option('-n', '--dry-run', is_flag=True, help="Print what would be built without writing")
 @option('-o', '--out-base', type=str, default=DEFAULT_OUT_BASE, help=f'Output base (local dir or s3://… / r2://… URL). Default: {DEFAULT_OUT_BASE}')
 @option('-p', '--period', type=str, required=True, help="Period descriptor (e.g. '2026-05' for 1mo, '2026' for 1y)")
-@option('-s', '--from-s3', 'from_s3', type=str, default=None, help='Explicit S3 raw input (raw tier only; default: s3://380nwk/awair-{id}/{period}.parquet)')
+@option('-s', '--from-source', 'from_source', type=str, default=None, help='Explicit original raw input; otherwise use the configured source root.')
 @option('-t', '--tier', 'tier_name', type=str, required=True, help='Target tier name (raw, h1, d1, mo1)')
 @device_id_opt
 def build(
     device_id: Optional[str],
     tier_name: str,
     period: str,
-    from_s3: Optional[str],
+    from_source: Optional[str],
     out_base: str,
     from_tier_name: Optional[str],
     dry_run: bool,
@@ -60,7 +61,7 @@ def build(
 ):
     """Build one (device, tier, period) shard.
 
-    For tier=raw: aggregates an existing S3 monthly raw file into the
+    For tier=raw: aggregates an existing source monthly raw file into the
     configured bin (default 1min).
 
     For coarser tiers: reads the previous tier's shard(s) covering the same
@@ -83,7 +84,7 @@ def build(
     err(f'  Output: {out_path}')
 
     if tier_name == 'raw':
-        shard = _build_raw(config, target, dev_id_int, period, from_s3)
+        shard = _build_raw(config, target, dev_id_int, period, from_source)
     else:
         source = (
             config.tier(from_tier_name)
@@ -108,18 +109,18 @@ def _build_raw(
     target: Tier,
     device_id: int,
     period: str,
-    from_s3: Optional[str],
+    from_source: Optional[str],
 ) -> pd.DataFrame:
     if target.max_shard != '1mo':
-        # The existing awair raw layout in S3 is monthly. If you want a non-monthly
-        # raw target, supply --from-s3 explicitly.
-        if from_s3 is None:
+        # The existing awair original raw layout is monthly. If you want a non-monthly
+        # raw target, supply --from-source explicitly.
+        if from_source is None:
             raise SystemExit(
-                f"tier=raw with shard={target.max_shard!r} needs --from-s3 (only shard='1mo' has a default S3 source)"
+                f"tier=raw with shard={target.max_shard!r} needs --from-source (only shard='1mo' has a default monthly source)"
             )
-    src = from_s3 if from_s3 is not None else f's3://380nwk/awair-{device_id}/{period}.parquet'
+    src = from_source if from_source is not None else f'{get_data_base_path(device_id)}/{period}.parquet'
     err(f'  Reading raw: {src}')
-    raw = read_parquet(src)
+    raw = read_original(src)
     return aggregate_raw(raw, device_id=device_id, tier=target, metrics=config.metrics)
 
 
@@ -189,7 +190,7 @@ def backfill(
 ):
     """Backfill all (device × tier × period) shards.
 
-    Discovers source raw months from S3 (`s3://380nwk/awair-{id}/`), then
+    Discovers raw months from the configured source root, then
     iterates each device × each tier × each covering period. Existing R2
     shards are skipped unless `--force`.
     """
@@ -203,9 +204,9 @@ def backfill(
     total_failed = 0
 
     for dev_name, dev_id in devices:
-        months = _list_s3_months(dev_id)
+        months = _list_source_months(dev_id)
         if not months:
-            err(f'\n[{dev_id} {dev_name}] no S3 raw months found — skipping')
+            err(f'\n[{dev_id} {dev_name}] no source raw months found — skipping')
             continue
         # Enumerate the [start, end) range spanned by raw source data.
         # Each tier's max_shard determines its own period-label set,
@@ -219,7 +220,7 @@ def backfill(
 
         for tier in tiers:
             if tier.name == 'raw':
-                # Raw's shard label matches S3 monthly filenames directly;
+                # Raw's shard label matches source monthly filenames directly;
                 # avoid re-deriving via shards_overlapping so `_build_raw`
                 # can find the exact source file.
                 periods = months
@@ -241,7 +242,7 @@ def backfill(
                 try:
                     start, end = parse_period(period, tier.max_shard)
                     if tier.name == 'raw':
-                        shard = _build_raw(config, tier, dev_id, period, from_s3=None)
+                        shard = _build_raw(config, tier, dev_id, period, from_source=None)
                     else:
                         source = config.previous_tier(tier.name)
                         shard = _build_coarsened(config, tier, source, dev_id, period, start, end, out_base)
@@ -466,7 +467,7 @@ def stats_backfill(
 @option('-o', '--out', 'out_path', type=str, default='-', help="Output SQL file ('-' for stdout, default)")
 def seed_devices(out_path: str):
     """Emit SQL to seed the D1 `devices` table from `devices.parquet` +
-    computed geneses (earliest S3 monthly shard per device, floored to
+    computed geneses (earliest source monthly shard per device, floored to
     first-of-month UTC).
 
     Meant as a one-shot bootstrap for Phase 1b. Statements are idempotent
@@ -528,15 +529,12 @@ def _compute_genesis_ms(device_id: int) -> int:
     2026-08-15: device 137506's month-floored genesis was 27 days early,
     looping `m30/128d/2025-09-21` at one 85 KB R2 write per minute).
     """
-    import pandas as pd
 
-    from .config import get_data_base_path
-
-    months = _list_s3_months(device_id)
+    months = _list_source_months(device_id)
     if not months:
-        raise RuntimeError(f'no raw shards in S3 for device {device_id}')
+        raise RuntimeError(f'no original monthly shards for device {device_id}')
     path = f'{get_data_base_path(device_id)}/{months[0]}.parquet'
-    ts = pd.read_parquet(path, columns=['timestamp'])['timestamp']
+    ts = read_original(path, columns=['timestamp'])['timestamp']
     # Floor to the raw bin (1min): pyramid `ts` values are bin-floored, so a
     # genesis carrying the first sample's seconds would sit *after* the first
     # bin's ts and genesis-clipping would exclude that bin.
@@ -636,18 +634,6 @@ def _select_tiers(config: PyramidConfig, name: Optional[str]) -> list[Tier]:
     return [config.tier(name)]
 
 
-def _list_s3_months(device_id: int) -> list[str]:
-    """List 'YYYY-MM' strings of raw monthly files for `device_id` in s3://380nwk."""
-    import boto3
-    s3 = boto3.client('s3')
-    prefix = f'awair-{device_id}/'
-    resp = s3.list_objects_v2(Bucket='380nwk', Prefix=prefix)
-    months: list[str] = []
-    for obj in resp.get('Contents', []):
-        key = obj['Key']
-        if not key.endswith('.parquet') or '.bak' in key:
-            continue
-        basename = key.removeprefix(prefix).removesuffix('.parquet')
-        if len(basename) == 7 and basename[4] == '-':
-            months.append(basename)
-    return sorted(months)
+def _list_source_months(device_id: int) -> list[str]:
+    """List closed and open monthly originals in the configured source store."""
+    return [path.rsplit('/', 1)[-1].removesuffix('.parquet') for path in list_monthly_files(get_data_base_path(device_id))]

@@ -23,6 +23,9 @@ from aws_cdk import (
 )
 from constructs import Construct
 
+from awair.pyramid.io import R2_REQUIRED_VARS
+from awair.source import object_location
+
 
 class AwairLambdaStack(Stack):
     """Stack for Awair scheduled data updater Lambda."""
@@ -40,17 +43,11 @@ class AwairLambdaStack(Stack):
     ) -> None:
         super().__init__(scope, construct_id, **kwargs)
 
-        # Parse S3 path for IAM permissions
-        if not data_path.startswith('s3://'):
-            raise ValueError(f'Lambda requires S3 data path, got: {data_path}')
-
-        s3_path = data_path[5:]  # Remove 's3://'
-        parts = s3_path.split('/', 1)
-        s3_bucket = parts[0]
-        s3_key = parts[1] if len(parts) > 1 else ''
-
-        if not s3_bucket or not s3_key:
-            raise ValueError(f'Invalid S3 path: {data_path}. Expected format: s3://bucket/key')
+        scheme, s3_bucket, s3_key = object_location(data_path)
+        if scheme == 'r2':
+            missing = [key for key in R2_REQUIRED_VARS if not os.environ.get(key)]
+            if missing:
+                raise ValueError(f'R2 source requires credentials: {", ".join(missing)}')
 
         # Normalize key for IAM (remove .parquet suffix if present)
         # Monthly sharding uses directory structure: awair-{deviceId}/{YYYY-MM}.parquet
@@ -88,7 +85,7 @@ class AwairLambdaStack(Stack):
                         )
                     ]
                 )
-            }
+            } if scheme == 's3' else {},
         )
 
         # Determine deployment package based on package type
@@ -115,9 +112,7 @@ class AwairLambdaStack(Stack):
                 "AWAIR_DATA_PATH": data_path,
                 "AWAIR_VERSION": version or "unknown",
                 "AWAIR_REFRESH_INTERVAL_MINUTES": str(refresh_interval_minutes),
-                # R2 credentials for the pyrmts pyramid piggyback (best-effort
-                # write of the raw tier shard to R2 after the S3 commit).
-                # Empty values disable the piggyback gracefully.
+                # Explicit R2 credentials serve originals and pyramid output.
                 "R2_ACCESS_KEY_ID": os.environ.get('R2_ACCESS_KEY_ID', ''),
                 "R2_SECRET_ACCESS_KEY": os.environ.get('R2_SECRET_ACCESS_KEY', ''),
                 "R2_ENDPOINT_URL": os.environ.get('R2_ENDPOINT_URL', ''),
@@ -162,10 +157,10 @@ class AwairLambdaStack(Stack):
         )
 
         CfnOutput(
-            self, "S3DataLocation",
+            self, "SourceDataLocation",
             value=data_path,
-            description="S3 location of the Parquet data file",
-            export_name=f"{construct_id}-S3Location"
+            description="Location of the lossless Parquet source",
+            export_name=f"{construct_id}-SourceLocation"
         )
 
         # Store references for access from app
@@ -196,7 +191,7 @@ class AwairCdkApp(cdk.App):
             package_type=package_type,
             version=version,
             refresh_interval_minutes=refresh_interval_minutes,
-            description='Awair Data Updater - Scheduled Lambda for S3 updates',
+            description='Awair Data Updater - Scheduled Lambda for source updates',
             env=cdk.Environment(
                 # Use default AWS credentials/region
                 account=None,

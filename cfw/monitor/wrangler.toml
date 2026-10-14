@@ -6,13 +6,17 @@ compatibility_date = "2026-05-01"
 crons = ["* * * * *"]
 
 [vars]
-S3_BUCKET = "380nwk"
+SOURCE_ROOT = "r2://awair/source"
 CHART_URL = "https://air.rbw.sh"
 DEVICES_JSON = '[{"id":17617,"name":"Gym"},{"id":137496,"name":"BR"},{"id":136824,"name":"Desk"},{"id":137506,"name":"RT"}]'
 
 [[kv_namespaces]]
 binding = "STATE"
 id = "cdad630c201d45dba3fcb14a01fc1bad"
+
+[[r2_buckets]]
+binding = "SOURCE"
+bucket_name = "awair"
 
 [observability]
 enabled = true

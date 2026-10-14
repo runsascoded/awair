@@ -9,9 +9,9 @@ import { coarsen, encodeShard, METRIC_NAMES, type AwairRow } from './rows'
 const DAY_MS = 86_400_000
 const MINUTE_MS = 60_000
 const MAX_SOURCE_BYTES = 16 * 1024 * 1024
-export const DEFAULT_SOURCE_ROOT = 'https://380nwk.s3.amazonaws.com'
+export const DEFAULT_SOURCE_ROOT = 'r2://awair/source'
 
-/** Convert the authoritative S3 raw schema to sparse minute-bin monoid rows. */
+/** Convert the authoritative original schema to sparse minute-bin monoid rows. */
 export function sourceRows(
   source: Record<string, unknown>[],
   device: Device,
@@ -67,7 +67,7 @@ export interface ReconcileOpts {
 }
 
 /**
- * Reconcile only a CLOSED calendar month. An absent/failed S3 fetch never
+ * Reconcile only a CLOSED calendar month. An absent/failed source read never
  * counts as empty input. A valid zero-row daily object explicitly records
  * processed-but-empty input, allowing the existing completeness gate to stand.
  * The ETag is evidence for this source version, not a claim that future repairs
@@ -86,10 +86,30 @@ export async function reconcileMonth(opts: ReconcileOpts): Promise<boolean> {
   const snapshot = previous === null ? null : parseSnapshot(await previous.json())
   const sourceUrl = `${sourceRoot.replace(/\/$/, '')}/awair-${device.id}/${month}.parquet`
   if (Date.now() >= deadline) return false
-  const response = await fetch(sourceUrl, {
-    headers: !repair && snapshot?.sourceUrl === sourceUrl ? { 'If-None-Match': snapshot.sourceEtag } : {},
-    signal: AbortSignal.timeout(Math.max(1, deadline - Date.now())),
-  })
+  const condition = !repair && snapshot?.sourceUrl === sourceUrl ? snapshot.sourceEtag : undefined
+  let response: Response
+  if (sourceUrl.startsWith('r2://')) {
+    const uri = new URL(sourceUrl)
+    // PYRAMID is bound to `awair`; a URI for another bucket must not silently
+    // read similarly named objects from this binding.
+    if (uri.hostname !== 'awair' || !uri.pathname.startsWith('/source/')) {
+      throw new Error(`Source URI outside the private awair/source namespace: ${sourceUrl}`)
+    }
+    const object = await r2.get(uri.pathname.slice(1), {
+      onlyIf: condition === undefined ? {} : { etagDoesNotMatch: condition.replace(/^"|"$/g, '') },
+    })
+    if (object === null) return false
+    if (!('body' in object)) {
+      if (condition !== undefined) return true
+      throw new Error(`Raw source ${month}: unexpected conditional response`)
+    }
+    response = new Response(object.body, { headers: { etag: object.httpEtag, 'content-length': String(object.size) } })
+  } else {
+    response = await fetch(sourceUrl, {
+      headers: condition === undefined ? {} : { 'If-None-Match': condition },
+      signal: AbortSignal.timeout(Math.max(1, deadline - Date.now())),
+    })
+  }
   if (response.status === 304 && snapshot !== null) return true
   if (response.status === 404) return false
   if (!response.ok) throw new Error(`Raw source ${month}: HTTP ${response.status}`)

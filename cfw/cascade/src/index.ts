@@ -24,7 +24,6 @@ interface Env {
   // Service binding to the serve worker (health monitor's `serve-empty`
   // probe). See `wrangler.toml` `[[services]]`.
   SERVE?: Fetcher
-  DEVICES_URL: string
   TOTAL_BUDGET_MS: string
   RAW_SOURCE_ROOT?: string
   // Prefix for per-device pyramid names (`${prefix}-{device_id}`). Prod

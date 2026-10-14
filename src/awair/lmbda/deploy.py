@@ -2,6 +2,7 @@
 """Unified CDK deployment script for Awair Lambda infrastructure."""
 
 import os
+import shutil
 import sys
 import zipfile
 from pathlib import Path
@@ -69,6 +70,14 @@ def create_zip_package(package_dir: Path, package_type: str) -> str:
     return str(zip_path)
 
 
+def copy_lambda_handler(package_dir: Path, package_type: str) -> None:
+    """Bundle a handler from the same code version as its imported modules."""
+    handler = package_dir / 'awair/lmbda/updater.py' if package_type == 'pypi' else Path(__file__).parent / 'updater.py'
+    shutil.copy2(handler, package_dir / 'lambda_function.py')
+    if package_type == 'pypi':
+        shutil.rmtree(package_dir / 'awair/lmbda')
+
+
 def create_lambda_package(package_type: str = 'source', version: str = None) -> tuple[str, str]:
     """Create a deployment package for AWS Lambda from source or PyPI.
 
@@ -77,7 +86,9 @@ def create_lambda_package(package_type: str = 'source', version: str = None) -> 
     """
     resolved_version = None
 
-    with TemporaryDirectory() as temp_dir:
+    scratch = Path(__file__).resolve().parents[3] / 'tmp'
+    scratch.mkdir(exist_ok=True)
+    with TemporaryDirectory(prefix='lambda-package-', dir=scratch) as temp_dir:
         temp_path = Path(temp_dir)
         package_dir = temp_path / 'package'
         package_dir.mkdir()
@@ -122,7 +133,8 @@ def create_lambda_package(package_type: str = 'source', version: str = None) -> 
             runtime_deps = [
                 "click>=8.0.0",
                 "requests>=2.28.0",
-                "utz>=0.20.0"
+                "utz>=0.20.0",
+                "boto3>=1.43.14,<2",
             ]
 
             for dep in runtime_deps:
@@ -195,8 +207,7 @@ def create_lambda_package(package_type: str = 'source', version: str = None) -> 
 
         # Copy Lambda handler (common to both)
         print('Copying Lambda handler...')
-        lambda_dir = Path(__file__).parent
-        run('cp', 'updater.py', str(package_dir / 'lambda_function.py'), cwd=lambda_dir)
+        copy_lambda_handler(package_dir, package_type)
 
         # Bake in device configuration
         bake_device_config(package_dir, use_pypi_import)
@@ -244,7 +255,7 @@ def deploy_with_cdk(awair_token: str, data_path: str, package_type: str = "sourc
         env['AWAIR_VERSION'] = final_version
 
     print(f"Deploying CDK stack: {stack_name}")
-    print(f"Target S3 location: {data_path}")
+    print(f"Target source location: {data_path}")
     print(f"Refresh interval: {refresh_interval_minutes} minutes")
     if package_type == "pypi":
         if resolved_version:
@@ -294,6 +305,8 @@ def deploy_lambda(version: str = None, refresh_interval_minutes: int = 3, stack_
         use_source = version in ['source', 'src'] if version else False
         final_package_type = 'source' if use_source else 'pypi'
         final_version = None if use_source else version
+        if data_path.startswith('r2://') and not use_source:
+            raise ValueError('R2 source deployment requires -v source until a compatible PyPI release is published')
 
         install_cdk_dependencies()
         bootstrap_cdk()

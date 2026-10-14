@@ -1,10 +1,13 @@
 from __future__ import annotations
 
 from datetime import datetime
+from io import BytesIO
 from os.path import exists, getsize
 
 import pandas as pd
 import pyarrow.parquet as pq
+
+from awair.source import object_client, object_location, parquet_file, read_object, read_parquet, write_parquet
 
 VAL_FIELDS = ['temp', 'co2', 'pm10', 'pm25', 'humid', 'voc']
 FIELDS = ['timestamp'] + VAL_FIELDS
@@ -21,17 +24,22 @@ class ParquetStorage:
         self._dirty = False
         self.conflict_action = conflict_action
         self._row_group_size = None
+        self._source_etag = None
 
     def __enter__(self):
         """Enter context manager - load existing data into memory."""
         try:
-            self._batch_df = pd.read_parquet(self.file_path)
+            if self.file_path.startswith(('s3://', 'r2://')):
+                data, self._source_etag = read_object(self.file_path)
+                file = pq.ParquetFile(BytesIO(data))
+            else:
+                file = parquet_file(self.file_path)
+            self._batch_df = file.read().to_pandas()
             # Ensure existing timestamps are timezone-naive
-            self._batch_df['timestamp'] = pd.to_datetime(self._batch_df['timestamp']).dt.tz_localize(None)
+            self._batch_df['timestamp'] = pd.to_datetime(self._batch_df['timestamp'], utc=True).dt.tz_localize(None)
             # Detect existing row group size
-            self._detect_row_group_size()
-        except (FileNotFoundError, OSError):
-            # File doesn't exist (local or S3)
+            self._row_group_size = (file.metadata.row_group(0).num_rows or None) if file.metadata.num_row_groups else None
+        except FileNotFoundError:
             self._batch_df = pd.DataFrame(columns=FIELDS)
             self._row_group_size = None
         self._dirty = False
@@ -40,20 +48,21 @@ class ParquetStorage:
     def __exit__(self, exc_type, exc_val, exc_tb):
         """Exit context manager - save data if dirty."""
         try:
-            if self._dirty and self._batch_df is not None:
+            if exc_type is None and self._dirty and self._batch_df is not None:
                 # Normalize timestamps to naive (remove timezone info) before sorting
-                self._batch_df['timestamp'] = pd.to_datetime(self._batch_df['timestamp']).dt.tz_localize(None)
+                self._batch_df['timestamp'] = pd.to_datetime(self._batch_df['timestamp'], utc=True).dt.tz_localize(None)
                 # Sort by timestamp and enforce consistent column order
                 final_df = self._batch_df[FIELDS].sort_values('timestamp').reset_index(drop=True)
                 # Use existing row group size if detected, otherwise let pandas decide
-                if self._row_group_size is not None:
-                    final_df.to_parquet(self.file_path, index=False, engine='pyarrow', row_group_size=self._row_group_size)
-                else:
-                    final_df.to_parquet(self.file_path, index=False, engine='pyarrow')
+                options = {'row_group_size': self._row_group_size} if self._row_group_size is not None else {}
+                if self.file_path.startswith(('s3://', 'r2://')):
+                    options['etag'] = self._source_etag
+                write_parquet(final_df, self.file_path, engine='pyarrow', **options)
         finally:
             self._batch_df = None
             self._dirty = False
             self._row_group_size = None
+            self._source_etag = None
 
     def insert_air_data(self, data: list[dict]) -> int:
         """Insert air data into the in-memory batch, returning count of inserted records."""
@@ -63,9 +72,10 @@ class ParquetStorage:
         # Convert new data to DataFrame
         new_df = pd.DataFrame(data)
         # Ensure new timestamps are timezone-naive
-        new_df['timestamp'] = pd.to_datetime(new_df['timestamp']).dt.tz_localize(None)
+        new_df['timestamp'] = pd.to_datetime(new_df['timestamp'], utc=True).dt.tz_localize(None)
 
-        original_count = len(self._batch_df)
+        original_df = self._batch_df
+        original_count = len(original_df)
 
         # Combine with existing batch data
         combined_df = pd.concat([self._batch_df, new_df], ignore_index=True)
@@ -106,7 +116,7 @@ class ParquetStorage:
             self._batch_df = combined_df.drop_duplicates(subset=['timestamp'], keep='first')
 
         inserted_count = len(self._batch_df) - original_count
-        if inserted_count > 0:
+        if not self._batch_df.equals(original_df):
             self._dirty = True
 
         return max(0, inserted_count)
@@ -138,15 +148,15 @@ class ParquetStorage:
         if self._batch_df is not None:
             if self._batch_df.empty:
                 return None
-            return self._batch_df['timestamp'].max().to_pydatetime()
+            return self._batch_df['timestamp'].max()
 
         # Otherwise read from file/S3
         try:
-            df = pd.read_parquet(self.file_path)
+            df = read_parquet(self.file_path)
             if df.empty:
                 return None
-            return df['timestamp'].max().to_pydatetime()
-        except (FileNotFoundError, OSError):
+            return df['timestamp'].max()
+        except FileNotFoundError:
             return None
 
     def get_record_count(self) -> int:
@@ -157,9 +167,9 @@ class ParquetStorage:
 
         # Otherwise read from file/S3
         try:
-            df = pd.read_parquet(self.file_path)
+            df = read_parquet(self.file_path)
             return len(df)
-        except (FileNotFoundError, OSError):
+        except FileNotFoundError:
             return 0
 
     def get_data_summary(self) -> dict:
@@ -181,7 +191,7 @@ class ParquetStorage:
 
         # Otherwise read from file/S3
         try:
-            df = pd.read_parquet(self.file_path)
+            df = read_parquet(self.file_path)
 
             # Get file size
             file_size_mb = self._get_file_size()
@@ -195,42 +205,16 @@ class ParquetStorage:
                 'latest': df['timestamp'].max().to_pydatetime(),
                 'file_size_mb': file_size_mb,
             }
-        except (FileNotFoundError, OSError):
+        except FileNotFoundError:
             return {'count': 0, 'earliest': None, 'latest': None, 'file_size_mb': 0}
 
-    def _detect_row_group_size(self):
-        """Detect the row group size from the existing Parquet file."""
-        try:
-            parquet_file = pq.ParquetFile(self.file_path)
-            if parquet_file.metadata.num_row_groups > 0:
-                # Use the size of the first row group as the target size
-                first_row_group = parquet_file.metadata.row_group(0)
-                num_rows = first_row_group.num_rows
-                # Only use detected size if > 0 (empty files have 0 rows)
-                self._row_group_size = num_rows if num_rows > 0 else None
-            else:
-                self._row_group_size = None
-        except Exception:
-            # If we can't read metadata, don't set a row group size
-            self._row_group_size = None
-
     def _get_file_size(self) -> float:
-        """Get file size in MB for local or S3 files."""
-        if self.file_path.startswith('s3://'):
+        """Get file size in MB for local, S3, or R2 files."""
+        if self.file_path.startswith(('s3://', 'r2://')):
             # Parse S3 path
-            s3_path = self.file_path[5:]  # Remove 's3://'
-            parts = s3_path.split('/', 1)
-            bucket = parts[0]
-            key = parts[1] if len(parts) > 1 else ''
-
-            try:
-                import boto3
-
-                s3_client = boto3.client('s3')
-                response = s3_client.head_object(Bucket=bucket, Key=key)
-                return response['ContentLength'] / (1024 * 1024)
-            except ImportError:
-                raise ImportError('boto3 is required to get file size for S3 URIs')
+            scheme, bucket, key = object_location(self.file_path)
+            response = object_client(scheme).head_object(Bucket=bucket, Key=key)
+            return response['ContentLength'] / (1024 * 1024)
         elif exists(self.file_path):
             return getsize(self.file_path) / (1024 * 1024)
         else:
@@ -244,6 +228,6 @@ class ParquetStorage:
 
         # Otherwise read from file/S3
         try:
-            return pd.read_parquet(self.file_path)
-        except (FileNotFoundError, OSError):
+            return read_parquet(self.file_path)
+        except FileNotFoundError:
             return pd.DataFrame(columns=FIELDS)

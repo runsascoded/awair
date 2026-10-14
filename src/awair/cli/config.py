@@ -10,6 +10,8 @@ from os.path import exists, expanduser, join
 import requests
 from click import echo, option
 
+from awair.source import list_objects, read_parquet, write_parquet
+
 err = partial(echo, err=True)
 
 
@@ -39,32 +41,28 @@ V1 = 'https://developer-apis.awair.is/v1'
 SELF = f'{V1}/users/self'
 DEVICES = f'{SELF}/devices'
 
-# Default S3 root for all data storage
+# Keep the live source default until the producer cutover is verified.
 DEFAULT_S3_ROOT = 's3://380nwk'
 
 
-def get_s3_root() -> str:
-    """Get S3 root path from env var or default.
+def get_source_root() -> str:
+    """Get the lossless source root independently of pyramid storage.
 
-    All data is stored under this root:
-      {S3_ROOT}/devices.parquet      - Device registry
-      {S3_ROOT}/awair-{id}.parquet   - Device data files
-
-    Configuration:
-    1. AWAIR_S3_ROOT env var
-    2. Default: s3://380nwk
+    `AWAIR_SOURCE_ROOT` overrides `AWAIR_S3_ROOT`; the transitional default
+    remains S3. Private R2 originals use `r2://awair/source` and monthly
+    `awair-{id}/YYYY-MM.parquet` files, alongside `devices.parquet`.
     """
-    return getenv('AWAIR_S3_ROOT', DEFAULT_S3_ROOT).rstrip('/')
+    return getenv('AWAIR_SOURCE_ROOT', getenv('AWAIR_S3_ROOT', DEFAULT_S3_ROOT)).rstrip('/')
 
 
 def get_devices_path() -> str:
     """Get path to devices.parquet."""
-    return f'{get_s3_root()}/devices.parquet'
+    return f'{get_source_root()}/devices.parquet'
 
 
 def get_data_path(device_id: int) -> str:
     """Get path to device data parquet file (legacy single-file format)."""
-    return f'{get_s3_root()}/awair-{device_id}.parquet'
+    return f'{get_source_root()}/awair-{device_id}.parquet'
 
 
 def get_data_base_path(device_id: int) -> str:
@@ -72,25 +70,7 @@ def get_data_base_path(device_id: int) -> str:
 
     Monthly files are stored as: {base_path}/{YYYY-MM}.parquet
     """
-    return f'{get_s3_root()}/awair-{device_id}'
-
-
-def parse_s3_path(s3_path: str) -> tuple[str, str]:
-    """Parse S3 path into bucket and key components."""
-    if not s3_path.startswith('s3://'):
-        raise ValueError(f"Invalid S3 path: {s3_path}. Must start with 's3://'")
-
-    path = s3_path[5:]  # Remove 's3://'
-    parts = path.split('/', 1)
-    bucket = parts[0]
-    key = parts[1] if len(parts) > 1 else ''
-
-    if not bucket:
-        raise ValueError(f'Invalid S3 path: {s3_path}. Missing bucket name')
-    if not key:
-        raise ValueError(f'Invalid S3 path: {s3_path}. Missing key/object name')
-
-    return bucket, key
+    return f'{get_source_root()}/awair-{device_id}'
 
 
 def list_monthly_files(base_path: str) -> list[str]:
@@ -107,21 +87,11 @@ def list_monthly_files(base_path: str) -> list[str]:
     # Strip trailing slash if present
     base_path = base_path.rstrip('/')
 
-    if base_path.startswith('s3://'):
-        import boto3
-        bucket, prefix = parse_s3_path(f'{base_path}/placeholder')
-        prefix = prefix.rsplit('/', 1)[0] + '/'  # Get directory prefix
-
-        s3 = boto3.client('s3')
-        response = s3.list_objects_v2(Bucket=bucket, Prefix=prefix)
-
-        files = []
-        for obj in response.get('Contents', []):
-            key = obj['Key']
-            # Match YYYY-MM.parquet pattern
-            if re.match(r'.*/\d{4}-\d{2}\.parquet$', key):
-                files.append(f's3://{bucket}/{key}')
-        return sorted(files)
+    if base_path.startswith(('s3://', 'r2://')):
+        return sorted(
+            obj['path'] for obj in list_objects(base_path)
+            if re.fullmatch(r'\d{4}-(?:0[1-9]|1[0-2])\.parquet', obj['path'].removeprefix(base_path + '/'))
+        )
     else:
         from pathlib import Path
         base = Path(base_path)
@@ -146,7 +116,7 @@ def load_monthly_data(base_path: str):
     if not files:
         return pd.DataFrame()
 
-    dfs = [pd.read_parquet(f) for f in files]
+    dfs = [read_parquet(f) for f in files]
     combined = pd.concat(dfs, ignore_index=True)
     combined = combined.sort_values('timestamp').reset_index(drop=True)
     return combined
@@ -167,7 +137,7 @@ def get_default_data_path(device_id: int | None = None) -> str:
 
 
 def get_devices(force_refresh: bool = False):
-    """Get devices list from API with S3 Parquet caching.
+    """Get devices list from API with source-store Parquet caching.
 
     Args:
         force_refresh: If True, bypass cache and fetch fresh data from API
@@ -190,7 +160,7 @@ def get_devices(force_refresh: bool = False):
     # Check cache if not forcing refresh
     if not force_refresh:
         try:
-            df = pd.read_parquet(devices_path)
+            df = read_parquet(devices_path)
             if not df.empty and 'lastUpdated' in df.columns:
                 # Get the most recent lastUpdated timestamp
                 last_updated_str = df['lastUpdated'].max()
@@ -198,10 +168,11 @@ def get_devices(force_refresh: bool = False):
 
                 # Check if cache is still valid
                 if time.time() - last_updated < cache_ttl:
+                    df['dataPath'] = df['deviceId'].apply(get_data_base_path)
                     # Convert DataFrame to list of dicts matching API format
                     return df.to_dict('records')
-        except (FileNotFoundError, Exception):
-            pass  # Cache doesn't exist or invalid, fetch fresh data
+        except FileNotFoundError:
+            pass  # Missing cache is expected; auth/network/schema failures raise.
 
     # Fetch fresh data from API
     res = get(DEVICES)
@@ -222,12 +193,12 @@ def get_devices(force_refresh: bool = False):
     df['active'] = True
 
     # Add dataPath for each device
-    s3_root = get_s3_root()
-    df['dataPath'] = df['deviceId'].apply(lambda did: f'{s3_root}/awair-{did}.parquet')
+    source_root = get_source_root()
+    df['dataPath'] = df['deviceId'].apply(lambda did: f'{source_root}/awair-{did}')
 
-    # Save to S3 Parquet (best-effort: read-only compute nodes lack write creds)
+    # Cache writes are best-effort on read-only compute nodes.
     try:
-        df.to_parquet(devices_path, index=False)
+        write_parquet(df, devices_path)
     except Exception as e:
         err(f'Warning: failed to update devices cache at {devices_path}: {e}')
 

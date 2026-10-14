@@ -2,6 +2,8 @@ requests>=2.28.0
 utz>=0.20.0
 click>=8.0.0
 pyyaml>=6.0
+# Bundle the SDK: the managed runtime/layer may predate conditional PUTs.
+boto3>=1.43.14,<2
 # pyrmts is installed separately in `deploy.py` via `pip install --no-deps`
 # — its transitive pyarrow dep would duplicate the Lambda Pandas layer's
 # pyarrow (~40 MB) and blow past Lambda's 250 MB unzipped cap.

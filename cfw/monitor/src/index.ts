@@ -1,8 +1,10 @@
+/// <reference path="./worker-configuration.d.ts" />
+
 /**
  * Awair device freshness monitor.
  *
  * Runs every minute via cron, HEADs each device's current-UTC-month parquet
- * file in S3, and sends a Pushover alert when staleness crosses a tier
+ * original source file, and sends a Pushover alert when staleness crosses a tier
  * boundary (5min, 15min, 60min, then every +60min). One recovery alert is
  * sent when a previously-alerted device returns to <5min stale.
  */
@@ -19,13 +21,9 @@ interface DeviceState {
   firstStaleAt: number
 }
 
-interface Env {
-  STATE: KVNamespace
+interface Env extends SourceMonitorBindings {
   PUSHOVER_TOKEN: string
   PUSHOVER_USER: string
-  S3_BUCKET: string
-  CHART_URL: string
-  DEVICES_JSON: string
   MANUAL_CHECK_KEY?: string
 }
 
@@ -48,7 +46,7 @@ const BACKOFF_BANDS: ReadonlyArray<{ minTier: number; cadenceMin: number }> = [
 const NEW_MONTH_GRACE_MIN = 5
 
 function cadenceForTier(prevTier: number): number {
-  let cadence = BACKOFF_BANDS[0].cadenceMin
+  let cadence = BACKOFF_BANDS[0]!.cadenceMin
   for (const b of BACKOFF_BANDS) {
     if (prevTier >= b.minTier) cadence = b.cadenceMin
   }
@@ -103,18 +101,37 @@ interface HeadResult {
  * of UTC midnight, returns `no-file-yet` (don't alert — the Lambda just hasn't
  * created the new month's file). Otherwise falls back to the previous month.
  */
-async function getLastModified(env: Env, deviceId: number, now: Date): Promise<HeadResult> {
+export async function getLastModified(
+  env: Pick<Env, 'SOURCE' | 'SOURCE_ROOT'>,
+  deviceId: number,
+  now: Date,
+): Promise<HeadResult> {
+  async function sourceHead(month: string): Promise<Date | null> {
+    const root = env.SOURCE_ROOT.replace(/\/$/, '')
+    if (root.startsWith('r2://')) {
+      const uri = new URL(`${root}/awair-${deviceId}/${month}.parquet`)
+      if (uri.hostname !== 'awair' || !uri.pathname.startsWith('/source/')) {
+        throw new Error(`Source URI outside the private awair/source namespace: ${uri}`)
+      }
+      const object = await env.SOURCE.head(uri.pathname.slice(1))
+      if (object === null) return null
+      // Copy time is not sensor freshness. Prefer the last actual reading,
+      // otherwise preserve the S3 write time captured by the migration.
+      const time = object.customMetadata?.last_reading_at ?? object.customMetadata?.source_last_modified
+      if (time === undefined) return object.uploaded
+      if (!Number.isFinite(Date.parse(time))) throw new Error(`Source HEAD ${month}: invalid freshness metadata`)
+      return new Date(time)
+    }
+    const response = await fetch(`${root}/awair-${deviceId}/${month}.parquet`, { method: 'HEAD' })
+    if (response.status === 404) return null
+    if (!response.ok) throw new Error(`Source HEAD ${month}: ${response.status}`)
+    const modified = response.headers.get('last-modified')
+    if (modified === null || !Number.isFinite(Date.parse(modified))) throw new Error(`Source HEAD ${month}: invalid Last-Modified`)
+    return new Date(modified)
+  }
   const current = currentUTCMonth(now)
-  const currentUrl = `https://${env.S3_BUCKET}.s3.amazonaws.com/awair-${deviceId}/${current}.parquet`
-
-  const resp = await fetch(currentUrl, { method: 'HEAD' })
-  if (resp.ok) {
-    const h = resp.headers.get('last-modified')
-    return { lastMod: h ? new Date(h) : null, status: 'ok' }
-  }
-  if (resp.status !== 404) {
-    throw new Error(`HEAD ${currentUrl}: ${resp.status}`)
-  }
+  const lastMod = await sourceHead(current)
+  if (lastMod !== null) return { lastMod, status: 'ok' }
 
   // Current month 404 — check whether we're in the rollover grace window.
   const sinceMonthStartMs = now.getTime() - monthStartUTC(now)
@@ -124,12 +141,8 @@ async function getLastModified(env: Env, deviceId: number, now: Date): Promise<H
 
   // Past the grace window — try previous month for a baseline.
   const prev = prevUTCMonth(now)
-  const prevUrl = `https://${env.S3_BUCKET}.s3.amazonaws.com/awair-${deviceId}/${prev}.parquet`
-  const prevResp = await fetch(prevUrl, { method: 'HEAD' })
-  if (prevResp.ok) {
-    const h = prevResp.headers.get('last-modified')
-    return { lastMod: h ? new Date(h) : null, status: 'ok' }
-  }
+  const previousModified = await sourceHead(prev)
+  if (previousModified !== null) return { lastMod: previousModified, status: 'ok' }
   return { lastMod: null, status: 'no-data' }
 }
 

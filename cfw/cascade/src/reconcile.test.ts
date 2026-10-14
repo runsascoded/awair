@@ -37,10 +37,15 @@ function bucket() {
   const objects = new Map<string, { bytes: Uint8Array; customMetadata?: Record<string, string>; etag: string }>()
   const writes: string[] = []
   const r2 = {
-    async get(key: string) {
+    async get(key: string, opts?: R2GetOptions) {
       const obj = objects.get(key)
+      const condition = opts?.onlyIf as R2Conditional | undefined
+      if (obj !== undefined && condition?.etagDoesNotMatch === obj.etag) return { ...obj, httpEtag: `"${obj.etag}"` }
       return obj === undefined ? null : {
         ...obj,
+        httpEtag: `"${obj.etag}"`,
+        size: obj.bytes.byteLength,
+        body: new ReadableStream({ start(controller) { controller.enqueue(obj.bytes); controller.close() } }),
         arrayBuffer: async () => obj.bytes.slice().buffer,
         json: async () => JSON.parse(new TextDecoder().decode(obj.bytes)),
       }
@@ -80,6 +85,41 @@ function respond(rows: Record<string, unknown>[], etag = 'v1') {
 afterEach(() => { vi.useRealTimers(); vi.unstubAllGlobals(); vi.restoreAllMocks() })
 
 describe('closed-month reconciliation', () => {
+  it('reads private originals through the binding, rechecks unchanged ETags, and repairs changed input', async () => {
+    const b = bucket()
+    const sourceKey = 'source/awair-137496/2026-09.parquet'
+    const privateOpts = { ...opts(b.r2), sourceRoot: 'r2://awair/source' }
+    const fetch = vi.fn(() => { throw new Error('Private source must not use HTTP') })
+    vi.stubGlobal('fetch', fetch)
+    await b.r2.put(sourceKey, rawParquet([sourceRow(start)]))
+    b.writes.length = 0
+    expect(await reconcileMonth(privateOpts)).toBe(true)
+    const snapshot = await (await b.r2.get(snapshotKey))!.json<Record<string, unknown>>()
+    expect({ ...snapshot, reconciledAt: '<time>' }).toEqual({
+      version: 1, month: '2026-09', sourceUrl: 'r2://awair/source/awair-137496/2026-09.parquet',
+      sourceEtag: '"1"', reconciledAt: '<time>', start, end, rows: 1,
+      gaps: [{ start: start + minute, end }],
+    })
+    b.writes.length = 0
+    expect(await reconcileMonth(privateOpts)).toBe(true)
+    expect(b.writes).toEqual([])
+    b.objects.delete(dailyKey('2026-09-22'))
+    expect(await reconcileMonth({ ...privateOpts, repair: true })).toBe(true)
+    expect(b.writes).toEqual([journalKey, dailyKey('2026-09-22'), journalKey, snapshotKey])
+    await b.r2.put(sourceKey, rawParquet([sourceRow(start), sourceRow(start + minute, 4)]))
+    expect(await reconcileMonth(privateOpts)).toBe(true)
+    expect(await readSourceShard(b.r2, dailyKey('2026-09-01'), start, end)).toEqual(sourceRows([sourceRow(start), sourceRow(start + minute, 4)], device, start, end))
+    expect(fetch.mock.calls).toEqual([])
+  })
+
+  it('refuses missing private sources and wrong bucket URIs without completion evidence', async () => {
+    const b = bucket()
+    expect(await reconcileMonth({ ...opts(b.r2), sourceRoot: 'r2://awair/source' })).toBe(false)
+    await expect(reconcileMonth({ ...opts(b.r2), sourceRoot: 'r2://another/source' })).rejects.toThrow('Source URI outside the private awair/source namespace')
+    await expect(reconcileMonth({ ...opts(b.r2), sourceRoot: 'r2://awair/pyramid' })).rejects.toThrow('Source URI outside the private awair/source namespace')
+    expect(b.writes).toEqual([])
+  })
+
   it('finishes a closed month within the tick budget despite daily R2 read latency', async () => {
     vi.useFakeTimers()
     vi.setSystemTime(end)
