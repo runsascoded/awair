@@ -231,10 +231,10 @@ test.describe('Hotkey Editing', () => {
     const yAxisDropdown = page.locator('.legend-metric-control select').first()
     await expect(yAxisDropdown).toHaveValue('temp')
 
-    // Change to CO2 first
-    await page.keyboard.press('c')
+    // Change to VOC first (CO₂ is locked for an anonymous visitor)
+    await page.keyboard.press('v')
     await page.waitForTimeout(300)
-    await expect(yAxisDropdown).toHaveValue('co2')
+    await expect(yAxisDropdown).toHaveValue('voc')
 
     // Now open modal and change temp hotkey to 'q' (not already bound)
     // Note: 'x' is already bound to 'time:all' in DEFAULT_HOTKEY_MAP, so it would conflict
@@ -274,13 +274,13 @@ test.describe('Hotkey Editing', () => {
 
     // Verify old 't' key no longer works (should stay on temp, not change anything)
     // Actually 't' is now unbound, so pressing it should do nothing
-    await page.keyboard.press('c')  // Switch to CO2 first
+    await page.keyboard.press('v')  // Switch to VOC first
     await page.waitForTimeout(300)
-    await expect(yAxisDropdown).toHaveValue('co2')
+    await expect(yAxisDropdown).toHaveValue('voc')
 
     await page.keyboard.press('t')  // Old key - should do nothing
     await page.waitForTimeout(300)
-    await expect(yAxisDropdown).toHaveValue('co2')  // Should still be CO2
+    await expect(yAxisDropdown).toHaveValue('voc')  // Should still be VOC
   })
 
   test('can edit hotkey to a number', async ({ page }) => {
@@ -308,12 +308,12 @@ test.describe('Hotkey Editing', () => {
     await page.keyboard.press('Escape')
     await page.waitForTimeout(300)
 
-    // First switch to CO2
-    await page.keyboard.press('c')
+    // First switch to VOC
+    await page.keyboard.press('v')
     await page.waitForTimeout(300)
 
     const yAxisDropdown = page.locator('.legend-metric-control select').first()
-    await expect(yAxisDropdown).toHaveValue('co2')
+    await expect(yAxisDropdown).toHaveValue('voc')
 
     // Now press '9' - shows completion modal because '9' is prefix for '9 d', '9 h', etc.
     // Press Enter to select the first option (Temperature)
