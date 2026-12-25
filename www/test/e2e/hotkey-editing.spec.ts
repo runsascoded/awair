@@ -2,6 +2,7 @@ import * as fs from 'fs'
 import * as path from 'path'
 import { fileURLToPath } from 'url'
 import { test, expect } from '@playwright/test'
+import { PLOT } from './helpers/chart'
 
 const __filename = fileURLToPath(import.meta.url)
 const __dirname = path.dirname(__filename)
@@ -105,11 +106,11 @@ test.describe('Hotkey Editing', () => {
     await page.goto('/?y=th&d=gym&t=251129T1740')
 
     // Wait for chart to load
-    await page.waitForSelector('.js-plotly-plot', { timeout: 30000 })
+    await page.waitForSelector(PLOT, { timeout: 30000 })
   })
 
   test('can open shortcuts modal with ? key', async ({ page }) => {
-    // Click on body to focus the page (avoid clicking on plotly chart which captures events)
+    // Click on body to focus the page (not the chart, which takes pointer events)
     await page.locator('body').click({ position: { x: 10, y: 10 } })
 
     // Press ? to open shortcuts modal
@@ -152,7 +153,7 @@ test.describe('Hotkey Editing', () => {
 
     // Re-navigate to apply theme
     await page.goto('/?y=th&d=gym&t=251129T1740')
-    await page.waitForSelector('.js-plotly-plot', { timeout: 30000 })
+    await page.waitForSelector(PLOT, { timeout: 30000 })
 
     // Verify dark mode is active
     const dataTheme = await page.evaluate(() => document.documentElement.getAttribute('data-theme'))

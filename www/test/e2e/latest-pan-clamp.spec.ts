@@ -1,27 +1,21 @@
 import { test, expect, type Page } from '@playwright/test'
+import { drawnXRange as drawnRange, PLOT_AREA } from './helpers/chart'
 import { mockWorker } from './helpers/worker'
 
 /**
  * In Latest mode, a pan past the latest reading snaps back to Latest: the axis must show the
- * latest window again, not stay panned into the empty future (specs/pltly-x-range.md).
+ * latest window again, not stay panned into the empty future (specs/done/pltly-x-range.md).
  */
-
-/** The x range plotly is drawing, as epoch ms. */
-const drawnRange = (page: Page) =>
-  page.evaluate(() => {
-    const gd = document.querySelector('.js-plotly-plot') as unknown as { _fullLayout: { xaxis: { range: [string, string] } } }
-    return gd._fullLayout.xaxis.range.map(s => new Date(s).getTime())
-  })
 
 test('a pan past the latest reading, in Latest mode, snaps back to the latest window', async ({ page }) => {
   await mockWorker(page)
   await page.goto('/?y=th&d=gym&t=-3d')
-  await page.locator('.js-plotly-plot .nsewdrag').waitFor()
+  await page.locator(PLOT_AREA).waitFor()
   await expect.poll(async () => (await drawnRange(page))[1], { timeout: 10_000 }).toBeGreaterThan(Date.now() - 3600 * 1000)
   const [start0, end0] = await drawnRange(page)
 
   // Drag the plot left: later times come into view, past the latest reading.
-  const box = (await page.locator('.js-plotly-plot .nsewdrag').boundingBox())!
+  const box = (await page.locator(PLOT_AREA).boundingBox())!
   const y = box.y + box.height / 2
   await page.mouse.move(box.x + box.width * 0.7, y)
   await page.mouse.down()
@@ -42,9 +36,9 @@ test('a pan past the latest reading, in Latest mode, snaps back to the latest wi
 async function loadLatest3d(page: Page) {
   await mockWorker(page)
   await page.goto('/?y=th&d=gym&t=-3d')
-  await page.locator('.js-plotly-plot .nsewdrag').waitFor()
+  await page.locator(PLOT_AREA).waitFor()
   await expect.poll(async () => (await drawnRange(page))[1], { timeout: 10_000 }).toBeGreaterThan(Date.now() - 3600 * 1000)
-  return { range: await drawnRange(page), box: (await page.locator('.js-plotly-plot .nsewdrag').boundingBox())! }
+  return { range: await drawnRange(page), box: (await page.locator(PLOT_AREA).boundingBox())! }
 }
 
 test('a pan into the past holds, and leaves Latest mode', async ({ page }) => {
@@ -77,4 +71,12 @@ test('a ctrl+scroll zoom out, in Latest mode, keeps the end at the latest readin
   const minutes = (ms: number) => Math.round(ms / 60_000)
   expect(start1 - start0, 'the window widened').toBeLessThan(-3600 * 1000)
   expect(Math.abs(minutes(end1 - end0)), `end moved ${minutes(end1 - end0)} min`).toBeLessThanOrEqual(1)
+})
+
+test('a plain scroll over the chart scrolls the page; the chart stays', async ({ page }) => {
+  const { range, box } = await loadLatest3d(page)
+  await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2)
+  await page.mouse.wheel(0, 300)
+  await page.waitForTimeout(1500)
+  expect({ range: await drawnRange(page), scrolled: await page.evaluate(() => window.scrollY > 0) }).toEqual({ range, scrolled: true })
 })

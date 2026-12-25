@@ -1,5 +1,6 @@
 const { abs, ceil, max } = Math
-import { generateDateTicks, Plot, usePlotlyHoverDismiss, useTheme as usePlotTheme } from 'pltly'
+import { generateDateTicks, Plot, useTheme as usePlotTheme } from 'pltly'
+import { SvgBackend, type SvgConfig } from 'pltly/react/svg'
 import { useState, useMemo, useCallback, useEffect, useRef, memo } from 'react'
 import { useAction, useActions } from 'use-kbd'
 import { useUrlState } from 'use-prms'
@@ -329,9 +330,6 @@ export const AwairChart = memo(function AwairChart(
     }
   }, [data])
 
-  // Dismiss hover tooltip when clicking outside plot area
-  const setupHoverDismiss = usePlotlyHoverDismiss(plotContainerRef as React.RefObject<HTMLDivElement>)
-
   // "All" handler - show full data extent from file bounds
   const handleAllClick = useCallback(() => {
     const allBounds = getAllDeviceBounds()
@@ -355,28 +353,31 @@ export const AwairChart = memo(function AwairChart(
   // A pan or scroll zoom along x asks for a new range, once it ends (pltly's controlled `xRange`). Whatever
   // `xAxisRange` this leads to is what the axis then shows, even when a clamp lands on the previous range.
   const handleXRangeChange = useCallback((range: [Date, Date] | [number, number] | null) => {
-    if (range) {
-      const newStart = new Date(range[0])
-      const newEnd = new Date(range[1])
-      const newDuration = newEnd.getTime() - newStart.getTime()
-
-      // Check if range end goes into the future
-      const allBounds = getAllDeviceBounds()
-      if (allBounds.length > 0) {
-        const absoluteLatest = allBounds.reduce((max, b) => b.latest > max ? b.latest : max, allBounds[0].latest)
-        const FUTURE_BUFFER = 2 * 60 * 1000 // 2 minutes
-
-        if (newEnd.getTime() > absoluteLatest.getTime() + FUTURE_BUFFER) {
-          // End is in future - clamp to latest but keep the new duration
-          // This happens when zooming out in Latest mode
-          setXAxisRange(null, { duration: newDuration }) // null = Latest mode
-          return
-        }
-      }
-
-      setXAxisRange([formatForPlotly(newStart), formatForPlotly(newEnd)], { duration: newDuration })
+    // A double click / double tap resets: show all the loaded data.
+    if (!range) {
+      handleDoubleClick()
+      return
     }
-  }, [setXAxisRange, getAllDeviceBounds])
+    const newStart = new Date(range[0])
+    const newEnd = new Date(range[1])
+    const newDuration = newEnd.getTime() - newStart.getTime()
+
+    // Check if range end goes into the future
+    const allBounds = getAllDeviceBounds()
+    if (allBounds.length > 0) {
+      const absoluteLatest = allBounds.reduce((max, b) => b.latest > max ? b.latest : max, allBounds[0].latest)
+      const FUTURE_BUFFER = 2 * 60 * 1000 // 2 minutes
+
+      if (newEnd.getTime() > absoluteLatest.getTime() + FUTURE_BUFFER) {
+        // End is in future - clamp to latest but keep the new duration
+        // This happens when zooming out in Latest mode
+        setXAxisRange(null, { duration: newDuration }) // null = Latest mode
+        return
+      }
+    }
+
+    setXAxisRange([formatForPlotly(newStart), formatForPlotly(newEnd)], { duration: newDuration })
+  }, [setXAxisRange, getAllDeviceBounds, handleDoubleClick])
 
   // Helper: set primary metric (swapping if needed)
   const setLeftMetric = useCallback((metric: Metric) => {
@@ -817,7 +818,6 @@ export const AwairChart = memo(function AwairChart(
             opacity: hasSmoothing ? (rawOpacity / 100) * getTraceOpacity(d.deviceIdx, 'secondary') : getTraceOpacity(d.deviceIdx, 'secondary'),
             name: d.legendName || `${secondaryConfig.label} (${secondaryConfig.unit})`,
             legendgroup: 'secondary',
-            legend: 'legend2',
             yaxis: 'y2',
             showlegend: !hasSmoothing,
             uid: uid(['raw', 'secondary', r.val, d.deviceId]),
@@ -844,7 +844,6 @@ export const AwairChart = memo(function AwairChart(
               opacity: getTraceOpacity(d.deviceIdx, 'secondary'),
               name: d.legendName || `${secondaryConfig.label} (${secondaryConfig.unit})`,
               legendgroup: 'secondary',
-              legend: 'legend2',
               yaxis: 'y2',
               customdata: d.smoothedData.map((rec, i) => ([
                 d.secondarySmoothedStddevValues[i],
@@ -940,6 +939,12 @@ export const AwairChart = memo(function AwairChart(
 
     return traces
   }, [displayDeviceAggregations, l.val, r.val, config, secondaryConfig, totalDevices, isRawData, hasSmoothing, rawOpacity, deviceRenderStrategy, hsvConfig, getTraceOpacity, opacityHex])
+
+  // Screenshot tooling (`.og-lambda.json`, `test/capture-har.mjs`) waits for this; the SVG backend has drawn by the
+  // time an effect runs.
+  useEffect(() => {
+    if (plotTraces.length > 0) (window as Window & { chartReady?: boolean }).chartReady = true
+  }, [plotTraces])
 
   // Font sizes - larger in og mode for better screenshot readability
   // Note: x-axis ticks need smaller font to fit with multi-line date labels
@@ -1051,6 +1056,7 @@ export const AwairChart = memo(function AwairChart(
           )
         })()}
         <Plot
+          backend={SvgBackend}
           data={plotTraces}
           layout={{
             autosize: true,
@@ -1058,10 +1064,6 @@ export const AwairChart = memo(function AwairChart(
             uirevision: 'stable',
             xaxis: {
               type: 'date',
-              ...(data.length > 0 && {
-                rangeslider: { visible: false },
-                constraintoward: 'center',
-              }),
               gridcolor: plotColors.gridcolor,
               tickfont: { color: plotColors.textColor, size: fontSizes.tick },
               linecolor: plotColors.gridcolor,
@@ -1097,40 +1099,20 @@ export const AwairChart = memo(function AwairChart(
             paper_bgcolor: plotColors.plotBg,
             dragmode: 'pan',
             showlegend: false,
-            selectdirection: 'h'
           }}
+          // The SVG backend: one finger scrubs the hover, two pan and pinch x, a double tap resets; the wheel
+          // zooms (behind the ⌘/ctrl gate above). `<Plot>` types `config` as plotly's, hence the cast.
           config={{
-            displayModeBar: false,
-            displaylogo: false,
-            responsive: true,
             scrollZoom: true,
-            doubleClick: false,
-            showTips: false,
-            modeBarButtonsToRemove: ['select2d', 'lasso2d', 'zoomIn2d', 'zoomOut2d', 'autoScale2d', 'resetScale2d'],
-            toImageButtonOptions: {
-              format: 'png',
-              filename: 'awair-chart',
-              height: 500,
-              width: 1000,
-              scale: 1
-            }
-          }}
+            doubleClick: 'reset',
+            touch: 'scrub',
+          } satisfies SvgConfig as object}
           disableTheme
           disableLegendHover
           disableSoloTrace
           disableHoverDismiss
-          disableMobileFix
           xRange={xAxisRange}
           onXRangeChange={handleXRangeChange}
-          onDoubleClick={handleDoubleClick}
-          onInitialized={() => {
-            (window as Window & { chartReady?: boolean }).chartReady = true
-            setupHoverDismiss()
-          }}
-          onAfterPlot={() => {
-            (window as Window & { chartReady?: boolean }).chartReady = true
-            setupHoverDismiss()
-          }}
         />
       </div>
 

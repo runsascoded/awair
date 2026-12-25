@@ -37,7 +37,7 @@
     "d3": "^7.9.0",
     "hyparquet": "github:runsascoded/hyparquet#6d0c51c423776ef04b21fab9f469fdc05a5dc4dd",
     "plotly.js": "https://github.com/runsascoded/plotly.js#cf90c76e0398a19b429a573fac5fabcec44d0606",
-    "pltly": "https://github.com/runsascoded/pltly#37108ca6289dfa98482fd652916c1f079182fa20",
+    "pltly": "https://github.com/runsascoded/pltly#e68bf9626c217b8e078742f7c350620623407222",
     "pyrmts": "https://github.com/runsascoded/pyrmts#e75c857&path:/js/packages/pyrmts",
     "pyrmts-react": "https://github.com/runsascoded/pyrmts#e75c857&path:/js/packages/pyrmts-react",
     "react": "^19.1.0",

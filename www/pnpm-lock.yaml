@@ -37,8 +37,8 @@ importers:
         specifier: https://github.com/runsascoded/plotly.js#cf90c76e0398a19b429a573fac5fabcec44d0606
         version: https://codeload.github.com/runsascoded/plotly.js/tar.gz/cf90c76e0398a19b429a573fac5fabcec44d0606(mapbox-gl@1.13.3)
       pltly:
-        specifier: https://github.com/runsascoded/pltly#37108ca6289dfa98482fd652916c1f079182fa20
-        version: https://codeload.github.com/runsascoded/pltly/tar.gz/37108ca6289dfa98482fd652916c1f079182fa20(plotly.js@https://codeload.github.com/runsascoded/plotly.js/tar.gz/cf90c76e0398a19b429a573fac5fabcec44d0606(mapbox-gl@1.13.3))(react-dom@19.2.3(react@19.2.3))(react@19.2.3)
+        specifier: https://github.com/runsascoded/pltly#e68bf9626c217b8e078742f7c350620623407222
+        version: https://codeload.github.com/runsascoded/pltly/tar.gz/e68bf9626c217b8e078742f7c350620623407222(plotly.js@https://codeload.github.com/runsascoded/plotly.js/tar.gz/cf90c76e0398a19b429a573fac5fabcec44d0606(mapbox-gl@1.13.3))(react-dom@19.2.3(react@19.2.3))(react@19.2.3)
       pyrmts:
         specifier: https://github.com/runsascoded/pyrmts#e75c857&path:/js/packages/pyrmts
         version: https://codeload.github.com/runsascoded/pyrmts/tar.gz/e75c857#path:/js/packages/pyrmts(react@19.2.3)
@@ -4259,9 +4259,9 @@ packages:
     version: 3.3.1-dist.217af44
     engines: {node: '>=18.0.0'}
 
-  pltly@https://codeload.github.com/runsascoded/pltly/tar.gz/37108ca6289dfa98482fd652916c1f079182fa20:
-    resolution: {tarball: https://codeload.github.com/runsascoded/pltly/tar.gz/37108ca6289dfa98482fd652916c1f079182fa20}
-    version: 0.1.0-dist.8988927
+  pltly@https://codeload.github.com/runsascoded/pltly/tar.gz/e68bf9626c217b8e078742f7c350620623407222:
+    resolution: {tarball: https://codeload.github.com/runsascoded/pltly/tar.gz/e68bf9626c217b8e078742f7c350620623407222}
+    version: 0.1.0-dist.e4e10a7
     peerDependencies:
       plotly.js: '>=2'
       react: '>=17'
@@ -4390,8 +4390,8 @@ packages:
       use-kbd:
         optional: true
 
-  pyrmts@https://codeload.github.com/runsascoded/pyrmts/tar.gz/dee15c2d5a41fdc7e7283a66e56088571f271c9a#path:/js/packages/pyrmts:
-    resolution: {path: /js/packages/pyrmts, tarball: https://codeload.github.com/runsascoded/pyrmts/tar.gz/dee15c2d5a41fdc7e7283a66e56088571f271c9a}
+  pyrmts@https://codeload.github.com/runsascoded/pyrmts/tar.gz/b8acf5002acb83f169c3ca927456d131f3bb28a7#path:/js/packages/pyrmts:
+    resolution: {path: /js/packages/pyrmts, tarball: https://codeload.github.com/runsascoded/pyrmts/tar.gz/b8acf5002acb83f169c3ca927456d131f3bb28a7}
     version: 0.0.0
     peerDependencies:
       react: '>=18'
@@ -10431,7 +10431,7 @@ snapshots:
       - mapbox-gl
       - supports-color
 
-  pltly@https://codeload.github.com/runsascoded/pltly/tar.gz/37108ca6289dfa98482fd652916c1f079182fa20(plotly.js@https://codeload.github.com/runsascoded/plotly.js/tar.gz/cf90c76e0398a19b429a573fac5fabcec44d0606(mapbox-gl@1.13.3))(react-dom@19.2.3(react@19.2.3))(react@19.2.3):
+  pltly@https://codeload.github.com/runsascoded/pltly/tar.gz/e68bf9626c217b8e078742f7c350620623407222(plotly.js@https://codeload.github.com/runsascoded/plotly.js/tar.gz/cf90c76e0398a19b429a573fac5fabcec44d0606(mapbox-gl@1.13.3))(react-dom@19.2.3(react@19.2.3))(react@19.2.3):
     dependencies:
       d3-format: 3.1.2
       d3-time-format: 4.1.0
@@ -10590,12 +10590,12 @@ snapshots:
   pyrmts-react@https://codeload.github.com/runsascoded/pyrmts/tar.gz/e75c857#path:/js/packages/pyrmts-react(@floating-ui/react@0.27.16(react-dom@19.2.3(react@19.2.3))(react@19.2.3))(react@19.2.3)(use-kbd@0.12.0(react-dom@19.2.3(react@19.2.3))(react@19.2.3)):
     dependencies:
       '@floating-ui/react': 0.27.16(react-dom@19.2.3(react@19.2.3))(react@19.2.3)
-      pyrmts: https://codeload.github.com/runsascoded/pyrmts/tar.gz/dee15c2d5a41fdc7e7283a66e56088571f271c9a#path:/js/packages/pyrmts(react@19.2.3)
+      pyrmts: https://codeload.github.com/runsascoded/pyrmts/tar.gz/b8acf5002acb83f169c3ca927456d131f3bb28a7#path:/js/packages/pyrmts(react@19.2.3)
       react: 19.2.3
     optionalDependencies:
       use-kbd: 0.12.0(react-dom@19.2.3(react@19.2.3))(react@19.2.3)
 
-  pyrmts@https://codeload.github.com/runsascoded/pyrmts/tar.gz/dee15c2d5a41fdc7e7283a66e56088571f271c9a#path:/js/packages/pyrmts(react@19.2.3):
+  pyrmts@https://codeload.github.com/runsascoded/pyrmts/tar.gz/b8acf5002acb83f169c3ca927456d131f3bb28a7#path:/js/packages/pyrmts(react@19.2.3):
     dependencies:
       hyparquet: https://codeload.github.com/runsascoded/hyparquet/tar.gz/0fc22700f612f32c8a6ded303bfc8d4adcc57753
       yaml: 2.9.0
