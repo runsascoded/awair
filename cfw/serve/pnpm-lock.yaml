@@ -4,10 +4,16 @@ settings:
   autoInstallPeers: true
   excludeLinksFromLockfile: false
 
+overrides:
+  hyparquet: 1.26.0
+
 importers:
 
   .:
     dependencies:
+      '@open-athena/auth':
+        specifier: github:Open-Athena/auth#4309b306aa8f232dc65a61edb05369b00acc6379
+        version: https://codeload.github.com/Open-Athena/auth/tar.gz/4309b306aa8f232dc65a61edb05369b00acc6379(@cloudflare/workers-types@4.20260524.1)(react@19.2.6)
       '@rdub/file-tree':
         specifier: github:runsascoded/file-tree#5709d4e
         version: https://codeload.github.com/runsascoded/file-tree/tar.gz/5709d4e(highlight.js@11.12.0)(hyparquet@1.26.0)(jq-web@0.6.2)(react-markdown@10.1.0(@types/react@19.2.15)(react@19.2.6))(react@19.2.6)(remark-gfm@4.0.1)(use-prms@0.4.1(react@19.2.6))
@@ -538,12 +544,41 @@ packages:
   '@jridgewell/trace-mapping@0.3.9':
     resolution: {integrity: sha512-3Belt6tdc8bPgAtbcmdtNJlirVoTmEb5e2gC94PnkwEW9jI6CAHUeoG85tjWP5WquqfavoMtMwiG4P926ZKKuQ==}
 
+  '@open-athena/auth@https://codeload.github.com/Open-Athena/auth/tar.gz/4309b306aa8f232dc65a61edb05369b00acc6379':
+    resolution: {tarball: https://codeload.github.com/Open-Athena/auth/tar.gz/4309b306aa8f232dc65a61edb05369b00acc6379}
+    version: 0.1.0-dist.bf5f9d0
+    peerDependencies:
+      '@cloudflare/workers-types': '*'
+      '@floating-ui/react': ^0.27.20
+      '@tanstack/react-query': ^5.0.0
+      react: ^18.0.0 || ^19.0.0
+      react-dom: ^18.0.0 || ^19.0.0
+      vue: ^3.5.0
+    peerDependenciesMeta:
+      '@cloudflare/workers-types':
+        optional: true
+      '@floating-ui/react':
+        optional: true
+      '@tanstack/react-query':
+        optional: true
+      react:
+        optional: true
+      react-dom:
+        optional: true
+      vue:
+        optional: true
+
+  '@open-athena/thrds@https://codeload.github.com/Open-Athena/thrds/tar.gz/e880960ad299c0b1c50c6f7d9c81ee0c85e61c42':
+    resolution: {tarball: https://codeload.github.com/Open-Athena/thrds/tar.gz/e880960ad299c0b1c50c6f7d9c81ee0c85e61c42}
+    version: 0.2.0-dist.9073e29
+    engines: {node: '>=18'}
+
   '@rdub/file-tree@https://codeload.github.com/runsascoded/file-tree/tar.gz/5709d4e':
     resolution: {tarball: https://codeload.github.com/runsascoded/file-tree/tar.gz/5709d4e}
     version: 0.0.1-dist.3418f69
     peerDependencies:
       highlight.js: ^11
-      hyparquet: ^1
+      hyparquet: 1.26.0
       jq-web: ^0.6
       react: ^18 || ^19
       react-dom: ^18 || ^19
@@ -946,6 +981,15 @@ packages:
   pyrmts-cfw@https://codeload.github.com/runsascoded/pyrmts/tar.gz/1d9c03716915ce7cba719f85022dc66c7fd8f496#path:/js/packages/pyrmts-cfw:
     resolution: {path: /js/packages/pyrmts-cfw, tarball: https://codeload.github.com/runsascoded/pyrmts/tar.gz/1d9c03716915ce7cba719f85022dc66c7fd8f496}
     version: 0.0.0
+
+  pyrmts@https://codeload.github.com/runsascoded/pyrmts/tar.gz/01cb9739acd3c91f705f32b3c20f14da3f465396#path:/js/packages/pyrmts:
+    resolution: {path: /js/packages/pyrmts, tarball: https://codeload.github.com/runsascoded/pyrmts/tar.gz/01cb9739acd3c91f705f32b3c20f14da3f465396}
+    version: 0.0.0
+    peerDependencies:
+      react: '>=18'
+    peerDependenciesMeta:
+      react:
+        optional: true
 
   pyrmts@https://codeload.github.com/runsascoded/pyrmts/tar.gz/1d9c03716915ce7cba719f85022dc66c7fd8f496#path:/js/packages/pyrmts:
     resolution: {path: /js/packages/pyrmts, tarball: https://codeload.github.com/runsascoded/pyrmts/tar.gz/1d9c03716915ce7cba719f85022dc66c7fd8f496}
@@ -1409,6 +1453,15 @@ snapshots:
     dependencies:
       '@jridgewell/resolve-uri': 3.1.2
       '@jridgewell/sourcemap-codec': 1.5.5
+
+  '@open-athena/auth@https://codeload.github.com/Open-Athena/auth/tar.gz/4309b306aa8f232dc65a61edb05369b00acc6379(@cloudflare/workers-types@4.20260524.1)(react@19.2.6)':
+    dependencies:
+      '@open-athena/thrds': https://codeload.github.com/Open-Athena/thrds/tar.gz/e880960ad299c0b1c50c6f7d9c81ee0c85e61c42
+    optionalDependencies:
+      '@cloudflare/workers-types': 4.20260524.1
+      react: 19.2.6
+
+  '@open-athena/thrds@https://codeload.github.com/Open-Athena/thrds/tar.gz/e880960ad299c0b1c50c6f7d9c81ee0c85e61c42': {}
 
   '@rdub/file-tree@https://codeload.github.com/runsascoded/file-tree/tar.gz/5709d4e(highlight.js@11.12.0)(hyparquet@1.26.0)(jq-web@0.6.2)(react-markdown@10.1.0(@types/react@19.2.15)(react@19.2.6))(react@19.2.6)(remark-gfm@4.0.1)(use-prms@0.4.1(react@19.2.6))':
     dependencies:
@@ -2056,9 +2109,16 @@ snapshots:
 
   pyrmts-cfw@https://codeload.github.com/runsascoded/pyrmts/tar.gz/1d9c03716915ce7cba719f85022dc66c7fd8f496#path:/js/packages/pyrmts-cfw(react@19.2.6):
     dependencies:
-      pyrmts: https://codeload.github.com/runsascoded/pyrmts/tar.gz/1d9c03716915ce7cba719f85022dc66c7fd8f496#path:/js/packages/pyrmts(react@19.2.6)
+      pyrmts: https://codeload.github.com/runsascoded/pyrmts/tar.gz/01cb9739acd3c91f705f32b3c20f14da3f465396#path:/js/packages/pyrmts(react@19.2.6)
     transitivePeerDependencies:
       - react
+
+  pyrmts@https://codeload.github.com/runsascoded/pyrmts/tar.gz/01cb9739acd3c91f705f32b3c20f14da3f465396#path:/js/packages/pyrmts(react@19.2.6):
+    dependencies:
+      hyparquet: 1.26.0
+      yaml: 2.9.0
+    optionalDependencies:
+      react: 19.2.6
 
   pyrmts@https://codeload.github.com/runsascoded/pyrmts/tar.gz/1d9c03716915ce7cba719f85022dc66c7fd8f496#path:/js/packages/pyrmts(react@19.2.6):
     dependencies:

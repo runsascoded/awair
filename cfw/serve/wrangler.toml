@@ -11,6 +11,9 @@ rules = [
 [[r2_buckets]]
 binding = "PYRAMID"
 bucket_name = "awair"
+# `wrangler dev` requires a preview bucket name; the serve path is read-only, so
+# point it at the same bucket (there is no separate dev dataset).
+preview_bucket_name = "awair"
 
 # Shared with `cfw/cascade` — the `devices` table is the FE's source of
 # truth for the device list, and `pyramid_watermarks` / `pyramid_shards`
@@ -19,6 +22,25 @@ bucket_name = "awair"
 binding = "DB"
 database_name = "awair-cascade"
 database_id = "2a8ff541-9898-48a9-8a7d-17ae7c310986"
+# oa/auth tables live alongside cascade's pyrmts tables in this DB. Track auth
+# migrations in a *separate* table so `wrangler d1 migrations apply` here never
+# collides with cascade's own `d1_migrations` tracking.
+migrations_dir = "node_modules/@open-athena/auth/migrations"
+migrations_table = "auth_migrations"
+
+# Non-secret auth config. Secrets (SESSION_SECRET, OA_LOGIN_CLIENT_SECRET) via
+# `wrangler secret put`; `.dev.vars` overrides any of these locally.
+# Sign-in is RAC's broker, where this worker is client `awair` (callbacks
+# https://api.air.rbw.sh/api/auth/oa/callback and the `wrangler dev` one below).
+[vars]
+ADMIN_EMAILS = "ryan@runsascoded.com"
+FE_ORIGIN = "https://air.rbw.sh"
+OA_LOGIN_ISSUER = "https://auth.rbw.sh"
+OA_LOGIN_CLIENT_ID = "awair"
+
+# www's dev server is 5150.
+[dev]
+port = 5151
 
 [observability]
 enabled = true

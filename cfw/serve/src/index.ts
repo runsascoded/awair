@@ -29,6 +29,8 @@ import { D1ShardIndex, pyramidCover, r2Storage, serveQuery, type PyramidCoverSta
 import pyramidYamlText from '../../../src/awair/pyramid.yml'
 import { readDataGaps } from './raw-source-health'
 import type { DataGap } from '../../shared/raw-source'
+import { type AuthEnv, type AuthLevel, authLevel, handleAuth, isAuthPath } from './auth'
+import { credentialedOrigin, stripCo2 } from './gating'
 
 // App-owned columns cascade adds to pyrmts's `pyramid_shards` inventory table
 // (stats + footer cache), registered so `verifySchema` tolerates them without
@@ -40,9 +42,10 @@ const PYRAMID_SHARDS_EXTRA_COLUMNS = [
   'size_bytes', 'n_rows', 'n_rgs', 'rg_row_counts', 'footer_bytes',
 ]
 
-interface Env {
+interface Env extends AuthEnv {
   PYRAMID: R2Bucket
-  DB: D1Database
+  // `DB` + auth vars (SESSION_SECRET, ADMIN_EMAILS, OA_LOGIN_*, FE_ORIGIN)
+  // come from `AuthEnv`.
 }
 
 interface DeviceRow {
@@ -64,11 +67,29 @@ export default {
       return preflight(request)
     }
 
+    // oa/auth: broker sign-in + whoami / logout / request-access / admin
+    // allowlist (see `src/auth.ts`). Public dashboard, gated CO₂ metric.
+    // Wrap with credentialed CORS so the FE's `fetch(credentials:'include')`
+    // calls (whoami/logout/request-access) from `air.rbw.sh` are accepted.
+    if (isAuthPath(url.pathname)) {
+      const res = await handleAuth(request, env)
+      const headers = new Headers(res.headers)
+      for (const [k, v] of Object.entries(corsHeaders(request))) headers.set(k, v)
+      return new Response(res.body, { status: res.status, headers })
+    }
+
     // `@rdub/file-tree` browse endpoints (`/files/list`, `/files/get`) —
     // the FE's `/files/*` shard-browser route reads through these
     // (worker-proxy download strategy; shards are ≤~1.2MB so R2→worker→
     // browser is fine).
     if (url.pathname.startsWith('/files/')) {
+      // Raw shards embed CO₂ and can't be column-stripped on the fly → anon 401.
+      if (await authLevel(env, request) !== 'full') {
+        return new Response(JSON.stringify({ error: 'Sign in to browse raw shards (they include CO₂).' }) + '\n', {
+          status: 401,
+          headers: { ...corsHeaders(request), 'content-type': 'application/json', 'cache-control': 'no-store' },
+        })
+      }
       const store = R2Store(env.PYRAMID, { prefixes: ['pyramid/'] })
       const handled = await createHandlers(store, { basePath: '/files' }).handle(request)
       if (handled !== null) return handled
@@ -128,7 +149,9 @@ export default {
       // is what we actually care about for metadata-vs-data breakdown.
       const debug = url.searchParams.get('debug') !== null
       const cacheOff = url.searchParams.get('no_cache') !== null
-      return await serveQueryWithCache(request, env, { debug, cacheEnabled: !cacheOff })
+      // anon → CO₂ columns stripped from `records` on egress (see `serveQueryWithCache`).
+      const level = await authLevel(env, request)
+      return await serveQueryWithCache(request, env, { debug, cacheEnabled: !cacheOff, authLevel: level })
     }
 
     return new Response(
@@ -320,7 +343,7 @@ class RawTipShardIndex implements ShardIndex {
 async function serveQueryWithCache(
   request: Request,
   env: Env,
-  opts: { debug: boolean; cacheEnabled: boolean },
+  opts: { debug: boolean; cacheEnabled: boolean; authLevel: AuthLevel },
 ): Promise<Response> {
   const traces: FetchTrace[] = []
   const storage = wrappedStorage(r2Storage(env.PYRAMID), env, traces, opts.cacheEnabled)
@@ -358,13 +381,24 @@ async function serveQueryWithCache(
   }
 
   if (!opts.debug) {
-    return new Response(inner.body, {
+    // `full` streams the computed body unchanged (fast path). `anon` parses it
+    // once to drop CO₂ columns before re-serializing. `no-store` because the
+    // body now depends on the session cookie (auth level).
+    if (opts.authLevel === 'full') {
+      return new Response(inner.body, {
+        status: inner.status,
+        headers: { ...corsHeaders(request), 'content-type': 'application/json', 'cache-control': 'no-store' },
+      })
+    }
+    const anonBody = stripCo2(await inner.json() as Record<string, unknown>)
+    return new Response(JSON.stringify(anonBody), {
       status: inner.status,
-      headers: { ...corsHeaders(request), 'content-type': 'application/json' },
+      headers: { ...corsHeaders(request), 'content-type': 'application/json', 'cache-control': 'no-store' },
     })
   }
 
   const body = await inner.json() as Record<string, unknown>
+  if (opts.authLevel === 'anon') stripCo2(body)
 
   // Roll up per-key + phase (metadata vs data) totals.
   const seenKeys = new Set<string>()
@@ -433,7 +467,7 @@ async function serveQueryWithCache(
   const merged = { ...body, debug }
   return new Response(JSON.stringify(merged), {
     status: inner.status,
-    headers: { ...corsHeaders(request), 'content-type': 'application/json' },
+    headers: { ...corsHeaders(request), 'content-type': 'application/json', 'cache-control': 'no-store' },
   })
 }
 
@@ -793,12 +827,23 @@ async function buildHealthSnapshot(env: Env): Promise<HealthSnapshot> {
   }
 }
 
-function corsHeaders(_request: Request): Record<string, string> {
-  return {
-    'access-control-allow-origin': '*',
-    'access-control-allow-methods': 'GET, OPTIONS',
+function corsHeaders(request: Request): Record<string, string> {
+  const allowed = credentialedOrigin(request.headers.get('origin'))
+  const headers: Record<string, string> = {
+    'access-control-allow-methods': 'GET, POST, OPTIONS',
     'access-control-allow-headers': 'content-type',
+    // ACAO varies with the request origin, so caches must key on it.
+    'vary': 'Origin',
   }
+  if (allowed !== null) {
+    // Credentialed CORS for the dashboard: echo the specific origin + allow cookies.
+    headers['access-control-allow-origin'] = allowed
+    headers['access-control-allow-credentials'] = 'true'
+  } else {
+    // Public, non-credentialed default — keeps the open `*.workers.dev` API usable.
+    headers['access-control-allow-origin'] = '*'
+  }
+  return headers
 }
 
 function preflight(request: Request): Response {

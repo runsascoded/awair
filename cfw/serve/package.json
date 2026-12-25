@@ -9,9 +9,12 @@
     "deploy": "wrangler deploy",
     "tail": "wrangler tail",
     "typecheck": "tsc --noEmit",
-    "smoke": "tsx scripts/smoke-test.ts"
+    "smoke": "tsx scripts/smoke-test.ts",
+    "test": "tsx scripts/gating-test.ts",
+    "gating-smoke": "tsx scripts/gating-smoke.ts"
   },
   "dependencies": {
+    "@open-athena/auth": "github:Open-Athena/auth#4309b306aa8f232dc65a61edb05369b00acc6379",
     "@rdub/file-tree": "github:runsascoded/file-tree#5709d4e",
     "pyrmts": "https://github.com/runsascoded/pyrmts#1d9c03716915ce7cba719f85022dc66c7fd8f496&path:/js/packages/pyrmts",
     "pyrmts-cfw": "https://github.com/runsascoded/pyrmts#1d9c03716915ce7cba719f85022dc66c7fd8f496&path:/js/packages/pyrmts-cfw"
@@ -22,5 +25,10 @@
     "tsx": "^4.19.0",
     "typescript": "^5.5.0",
     "wrangler": "^3.80.0"
+  },
+  "pnpm": {
+    "overrides": {
+      "hyparquet": "1.26.0"
+    }
   }
 }
