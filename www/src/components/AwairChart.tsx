@@ -21,7 +21,7 @@ import type { DeviceDataResult } from './DevicePoller'
 import type { Metric } from '../lib/urlParams'
 import type { Device } from '../services/awairService'
 import type { DataSummary } from '../types/awair'
-import type { Data, PlotRelayoutEvent } from 'plotly.js'
+import type { Data } from 'plotly.js'
 
 // Extend Data type to include zorder (supported by plotly.js but not in @types/plotly.js); https://github.com/DefinitelyTyped/DefinitelyTyped/pull/74155 will fix
 type DataWithZorder = Data & { zorder?: number }
@@ -165,7 +165,6 @@ export const AwairChart = memo(function AwairChart(
   const displayDeviceIds = previewDeviceIds ?? selectedDeviceIds
 
   // Refs for handling programmatic updates
-  const ignoreNextRelayoutRef = useRef(false)
   const plotContainerRef = useRef<HTMLDivElement>(null)
 
   // Compute window size for buffer calculation (before useTimeRangeParam)
@@ -318,7 +317,6 @@ export const AwairChart = memo(function AwairChart(
   // Double click handler
   const handleDoubleClick = useCallback(() => {
     if (data.length > 0) {
-      ignoreNextRelayoutRef.current = true
       const fullRange: [string, string] = [
         formatForPlotly(new Date(data[data.length - 1].timestamp)),
         formatForPlotly(new Date(data[0].timestamp))
@@ -352,14 +350,12 @@ export const AwairChart = memo(function AwairChart(
     setTimeRangeFromProps({ timestamp: null, duration: durationMs })
   }, [getAllDeviceBounds, setXAxisRange, setTimeRangeFromProps])
 
-  // Relayout handler
-  const handleRelayout = useCallback((eventData: PlotRelayoutEvent) => {
-    const x0 = eventData['xaxis.range[0]']
-    const x1 = eventData['xaxis.range[1]']
-    if (x0 !== undefined && x1 !== undefined) {
-      // PlotRelayoutEvent types these as number, but for date axes they're strings
-      const newStart = new Date(x0 as unknown as string)
-      const newEnd = new Date(x1 as unknown as string)
+  // A pan or scroll zoom along x asks for a new range, once it ends (pltly's controlled `xRange`). Whatever
+  // `xAxisRange` this leads to is what the axis then shows, even when a clamp lands on the previous range.
+  const handleXRangeChange = useCallback((range: [Date, Date] | [number, number] | null) => {
+    if (range) {
+      const newStart = new Date(range[0])
+      const newEnd = new Date(range[1])
       const newDuration = newEnd.getTime() - newStart.getTime()
 
       // Check if range end goes into the future
@@ -1059,8 +1055,6 @@ export const AwairChart = memo(function AwairChart(
             uirevision: 'stable',
             xaxis: {
               type: 'date',
-              autorange: !xAxisRange,
-              ...(xAxisRange && { range: xAxisRange }),
               ...(data.length > 0 && {
                 rangeslider: { visible: false },
                 constraintoward: 'center',
@@ -1123,7 +1117,8 @@ export const AwairChart = memo(function AwairChart(
           disableSoloTrace
           disableHoverDismiss
           disableMobileFix
-          onRelayout={handleRelayout}
+          xRange={xAxisRange}
+          onXRangeChange={handleXRangeChange}
           onDoubleClick={handleDoubleClick}
           onInitialized={() => {
             (window as Window & { chartReady?: boolean }).chartReady = true

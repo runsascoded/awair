@@ -37,8 +37,8 @@ importers:
         specifier: https://github.com/runsascoded/plotly.js#cf90c76e0398a19b429a573fac5fabcec44d0606
         version: https://codeload.github.com/runsascoded/plotly.js/tar.gz/cf90c76e0398a19b429a573fac5fabcec44d0606(mapbox-gl@1.13.3)
       pltly:
-        specifier: https://gitlab.com/runsascoded/js/pltly/-/archive/0ab01c4932166b5ee8606a22a2ff819a9381950d/pltly-0ab01c4932166b5ee8606a22a2ff819a9381950d.tar.gz
-        version: https://gitlab.com/runsascoded/js/pltly/-/archive/0ab01c4932166b5ee8606a22a2ff819a9381950d/pltly-0ab01c4932166b5ee8606a22a2ff819a9381950d.tar.gz(plotly.js@https://codeload.github.com/runsascoded/plotly.js/tar.gz/cf90c76e0398a19b429a573fac5fabcec44d0606(mapbox-gl@1.13.3))(react-plotly.js@2.6.0(plotly.js@https://codeload.github.com/runsascoded/plotly.js/tar.gz/cf90c76e0398a19b429a573fac5fabcec44d0606(mapbox-gl@1.13.3))(react@19.2.3))(react@19.2.3)
+        specifier: https://github.com/runsascoded/pltly#37108ca6289dfa98482fd652916c1f079182fa20
+        version: https://codeload.github.com/runsascoded/pltly/tar.gz/37108ca6289dfa98482fd652916c1f079182fa20(plotly.js@https://codeload.github.com/runsascoded/plotly.js/tar.gz/cf90c76e0398a19b429a573fac5fabcec44d0606(mapbox-gl@1.13.3))(react-dom@19.2.3(react@19.2.3))(react@19.2.3)
       pyrmts:
         specifier: https://github.com/runsascoded/pyrmts#e75c857&path:/js/packages/pyrmts
         version: https://codeload.github.com/runsascoded/pyrmts/tar.gz/e75c857#path:/js/packages/pyrmts(react@19.2.3)
@@ -1727,6 +1727,9 @@ packages:
   '@smithy/smithy-client@4.10.12':
     resolution: {integrity: sha512-VKO/HKoQ5OrSHW6AJUmEnUKeXI1/5LfCwO9cwyao7CmLvGnZeM1i36Lyful3LK1XU7HwTVieTqO1y2C/6t3qtA==}
     engines: {node: '>=18.0.0'}
+    deprecated: |-
+      Deprecated due to a bug in custom logger data redaction. Upgrade to the latest version. If you used a custom logger with
+        this version, review your logs and rotate any credentials or other secrets. See https://github.com/aws/aws-sdk-js-v3/issues/8393.
 
   '@smithy/types@4.12.0':
     resolution: {integrity: sha512-9YcuJVTOBDjg9LWo23Qp0lTQ3D7fQsQtwle0jVfpbUHy9qBwCEgKuVH4FqFB3VYu0nwdHKiEMA+oXz7oV8X1kw==}
@@ -3442,6 +3445,10 @@ packages:
   hyparquet@1.28.2:
     resolution: {integrity: sha512-+24r0j3oA8dzFYQlPfSeua5JacoPmJPSqbyEGbhleuahOJ2cablgXTk862Pq8sMjkw7/uPucLgPpIOJzWxR8Jg==}
 
+  hyparquet@https://codeload.github.com/runsascoded/hyparquet/tar.gz/0fc22700f612f32c8a6ded303bfc8d4adcc57753:
+    resolution: {tarball: https://codeload.github.com/runsascoded/hyparquet/tar.gz/0fc22700f612f32c8a6ded303bfc8d4adcc57753}
+    version: 1.31.1-dist.d999e10
+
   hyparquet@https://codeload.github.com/runsascoded/hyparquet/tar.gz/6d0c51c423776ef04b21fab9f469fdc05a5dc4dd:
     resolution: {tarball: https://codeload.github.com/runsascoded/hyparquet/tar.gz/6d0c51c423776ef04b21fab9f469fdc05a5dc4dd}
     version: 1.22.1
@@ -4252,13 +4259,18 @@ packages:
     version: 3.3.1-dist.217af44
     engines: {node: '>=18.0.0'}
 
-  pltly@https://gitlab.com/runsascoded/js/pltly/-/archive/0ab01c4932166b5ee8606a22a2ff819a9381950d/pltly-0ab01c4932166b5ee8606a22a2ff819a9381950d.tar.gz:
-    resolution: {tarball: https://gitlab.com/runsascoded/js/pltly/-/archive/0ab01c4932166b5ee8606a22a2ff819a9381950d/pltly-0ab01c4932166b5ee8606a22a2ff819a9381950d.tar.gz}
-    version: 0.1.0-dist.2ded2a8
+  pltly@https://codeload.github.com/runsascoded/pltly/tar.gz/37108ca6289dfa98482fd652916c1f079182fa20:
+    resolution: {tarball: https://codeload.github.com/runsascoded/pltly/tar.gz/37108ca6289dfa98482fd652916c1f079182fa20}
+    version: 0.1.0-dist.8988927
     peerDependencies:
       plotly.js: '>=2'
       react: '>=17'
-      react-plotly.js: '>=2'
+      react-dom: '>=17'
+    peerDependenciesMeta:
+      plotly.js:
+        optional: true
+      react-dom:
+        optional: true
 
   point-in-polygon@1.1.0:
     resolution: {integrity: sha512-3ojrFwjnnw8Q9242TzgXuTD+eKiutbzyslcq1ydfu82Db2y+Ogbmyrkpv0Hgj31qwT3lbS9+QAAO/pIQM35XRw==}
@@ -4325,9 +4337,6 @@ packages:
     resolution: {integrity: sha512-7PiHtLll5LdnKIMw100I+8xJXR5gW2QwWYkT6iJva0bXitZKa/XMrSbdmg3r2Xnaidz9Qumd0VPaMrZlF9V9sA==}
     engines: {node: '>=0.4.0'}
 
-  prop-types@15.8.1:
-    resolution: {integrity: sha512-oj87CgZICdulUohogVAR7AjlC0327U4el4L6eAvOqCeudMDVU0NThNaV+b9Df4dXgSP1gXMTnPdhfe/2qDH5cg==}
-
   property-information@7.2.0:
     resolution: {integrity: sha512-IAtzIB6sUiWaJYrX9smp3V46pBGbBeLFRGdh25kg1334VcBlD8HzhPeNIWQH9zhGmo2itIe25EHt9dQP7G5hmg==}
 
@@ -4381,8 +4390,8 @@ packages:
       use-kbd:
         optional: true
 
-  pyrmts@https://codeload.github.com/runsascoded/pyrmts/tar.gz/e75c857#path:/js/packages/pyrmts:
-    resolution: {path: /js/packages/pyrmts, tarball: https://codeload.github.com/runsascoded/pyrmts/tar.gz/e75c857}
+  pyrmts@https://codeload.github.com/runsascoded/pyrmts/tar.gz/dee15c2d5a41fdc7e7283a66e56088571f271c9a#path:/js/packages/pyrmts:
+    resolution: {path: /js/packages/pyrmts, tarball: https://codeload.github.com/runsascoded/pyrmts/tar.gz/dee15c2d5a41fdc7e7283a66e56088571f271c9a}
     version: 0.0.0
     peerDependencies:
       react: '>=18'
@@ -4390,8 +4399,8 @@ packages:
       react:
         optional: true
 
-  pyrmts@https://codeload.github.com/runsascoded/pyrmts/tar.gz/e75c85793687696888e027e61b82dcfa11ae6159#path:/js/packages/pyrmts:
-    resolution: {path: /js/packages/pyrmts, tarball: https://codeload.github.com/runsascoded/pyrmts/tar.gz/e75c85793687696888e027e61b82dcfa11ae6159}
+  pyrmts@https://codeload.github.com/runsascoded/pyrmts/tar.gz/e75c857#path:/js/packages/pyrmts:
+    resolution: {path: /js/packages/pyrmts, tarball: https://codeload.github.com/runsascoded/pyrmts/tar.gz/e75c857}
     version: 0.0.0
     peerDependencies:
       react: '>=18'
@@ -4435,13 +4444,6 @@ packages:
     peerDependencies:
       '@types/react': ^19.1.8
       react: '>=18'
-
-  react-plotly.js@2.6.0:
-    resolution: {integrity: sha512-g93xcyhAVCSt9kV1svqG1clAEdL6k3U+jjuSzfTV7owaSU9Go6Ph8bl25J+jKfKvIGAEYpe4qj++WHJuc9IaeA==}
-    version: 2.6.0
-    peerDependencies:
-      plotly.js: '>1.34.0'
-      react: '>0.13.0'
 
   react-redux@9.2.0:
     resolution: {integrity: sha512-ROY9fvHhwOD9ySfrF0wmvu//bKCQ6AeZZq1nJNtbDC+kk5DuSuNX/n6YWYF/SYy7bSba4D4FSz8DJeKY/S/r+g==}
@@ -9318,6 +9320,8 @@ snapshots:
 
   hyparquet@1.28.2: {}
 
+  hyparquet@https://codeload.github.com/runsascoded/hyparquet/tar.gz/0fc22700f612f32c8a6ded303bfc8d4adcc57753: {}
+
   hyparquet@https://codeload.github.com/runsascoded/hyparquet/tar.gz/6d0c51c423776ef04b21fab9f469fdc05a5dc4dd: {}
 
   iconv-lite@0.4.24:
@@ -10427,11 +10431,14 @@ snapshots:
       - mapbox-gl
       - supports-color
 
-  pltly@https://gitlab.com/runsascoded/js/pltly/-/archive/0ab01c4932166b5ee8606a22a2ff819a9381950d/pltly-0ab01c4932166b5ee8606a22a2ff819a9381950d.tar.gz(plotly.js@https://codeload.github.com/runsascoded/plotly.js/tar.gz/cf90c76e0398a19b429a573fac5fabcec44d0606(mapbox-gl@1.13.3))(react-plotly.js@2.6.0(plotly.js@https://codeload.github.com/runsascoded/plotly.js/tar.gz/cf90c76e0398a19b429a573fac5fabcec44d0606(mapbox-gl@1.13.3))(react@19.2.3))(react@19.2.3):
+  pltly@https://codeload.github.com/runsascoded/pltly/tar.gz/37108ca6289dfa98482fd652916c1f079182fa20(plotly.js@https://codeload.github.com/runsascoded/plotly.js/tar.gz/cf90c76e0398a19b429a573fac5fabcec44d0606(mapbox-gl@1.13.3))(react-dom@19.2.3(react@19.2.3))(react@19.2.3):
     dependencies:
-      plotly.js: https://codeload.github.com/runsascoded/plotly.js/tar.gz/cf90c76e0398a19b429a573fac5fabcec44d0606(mapbox-gl@1.13.3)
+      d3-format: 3.1.2
+      d3-time-format: 4.1.0
       react: 19.2.3
-      react-plotly.js: 2.6.0(plotly.js@https://codeload.github.com/runsascoded/plotly.js/tar.gz/cf90c76e0398a19b429a573fac5fabcec44d0606(mapbox-gl@1.13.3))(react@19.2.3)
+    optionalDependencies:
+      plotly.js: https://codeload.github.com/runsascoded/plotly.js/tar.gz/cf90c76e0398a19b429a573fac5fabcec44d0606(mapbox-gl@1.13.3)
+      react-dom: 19.2.3(react@19.2.3)
 
   point-in-polygon@1.1.0: {}
 
@@ -10492,12 +10499,6 @@ snapshots:
   process-nextick-args@2.0.1: {}
 
   progress@2.0.3: {}
-
-  prop-types@15.8.1:
-    dependencies:
-      loose-envify: 1.4.0
-      object-assign: 4.1.1
-      react-is: 16.13.1
 
   property-information@7.2.0: {}
 
@@ -10589,19 +10590,19 @@ snapshots:
   pyrmts-react@https://codeload.github.com/runsascoded/pyrmts/tar.gz/e75c857#path:/js/packages/pyrmts-react(@floating-ui/react@0.27.16(react-dom@19.2.3(react@19.2.3))(react@19.2.3))(react@19.2.3)(use-kbd@0.12.0(react-dom@19.2.3(react@19.2.3))(react@19.2.3)):
     dependencies:
       '@floating-ui/react': 0.27.16(react-dom@19.2.3(react@19.2.3))(react@19.2.3)
-      pyrmts: https://codeload.github.com/runsascoded/pyrmts/tar.gz/e75c85793687696888e027e61b82dcfa11ae6159#path:/js/packages/pyrmts(react@19.2.3)
+      pyrmts: https://codeload.github.com/runsascoded/pyrmts/tar.gz/dee15c2d5a41fdc7e7283a66e56088571f271c9a#path:/js/packages/pyrmts(react@19.2.3)
       react: 19.2.3
     optionalDependencies:
       use-kbd: 0.12.0(react-dom@19.2.3(react@19.2.3))(react@19.2.3)
 
-  pyrmts@https://codeload.github.com/runsascoded/pyrmts/tar.gz/e75c857#path:/js/packages/pyrmts(react@19.2.3):
+  pyrmts@https://codeload.github.com/runsascoded/pyrmts/tar.gz/dee15c2d5a41fdc7e7283a66e56088571f271c9a#path:/js/packages/pyrmts(react@19.2.3):
     dependencies:
-      hyparquet: 1.28.2
+      hyparquet: https://codeload.github.com/runsascoded/hyparquet/tar.gz/0fc22700f612f32c8a6ded303bfc8d4adcc57753
       yaml: 2.9.0
     optionalDependencies:
       react: 19.2.3
 
-  pyrmts@https://codeload.github.com/runsascoded/pyrmts/tar.gz/e75c85793687696888e027e61b82dcfa11ae6159#path:/js/packages/pyrmts(react@19.2.3):
+  pyrmts@https://codeload.github.com/runsascoded/pyrmts/tar.gz/e75c857#path:/js/packages/pyrmts(react@19.2.3):
     dependencies:
       hyparquet: 1.28.2
       yaml: 2.9.0
@@ -10676,12 +10677,6 @@ snapshots:
       vfile: 6.0.3
     transitivePeerDependencies:
       - supports-color
-
-  react-plotly.js@2.6.0(plotly.js@https://codeload.github.com/runsascoded/plotly.js/tar.gz/cf90c76e0398a19b429a573fac5fabcec44d0606(mapbox-gl@1.13.3))(react@19.2.3):
-    dependencies:
-      plotly.js: https://codeload.github.com/runsascoded/plotly.js/tar.gz/cf90c76e0398a19b429a573fac5fabcec44d0606(mapbox-gl@1.13.3)
-      prop-types: 15.8.1
-      react: 19.2.3
 
   react-redux@9.2.0(@types/react@19.2.7)(react@19.2.3)(redux@5.0.1):
     dependencies:
@@ -11684,10 +11679,6 @@ snapshots:
   use-prms@0.4.1(react@18.3.1):
     optionalDependencies:
       react: 18.3.1
-
-  use-prms@0.4.1(react@19.2.3):
-    optionalDependencies:
-      react: 19.2.3
 
   use-prms@0.5.0(react@19.2.3):
     optionalDependencies:
