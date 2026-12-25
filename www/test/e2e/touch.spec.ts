@@ -16,9 +16,11 @@ const HOUR = 3600 * 1000
 async function load(page: Page) {
   await mockWorker(page)
   await page.goto('/?y=th&d=gym&t=-3d')
+  await page.addStyleTag({ content: 'body { min-height: 3000px }' })
   await page.locator(PLOT_AREA).waitFor()
   await expect.poll(async () => (await drawnXRange(page))[1], { timeout: 10_000 }).toBeGreaterThan(Date.now() - HOUR)
-  await page.addStyleTag({ content: 'body { min-height: 3000px }' })
+  // (let the first data's renders settle: on CI, a tap ~80ms after them drew no hover)
+  await page.waitForTimeout(300)
   const box = (await page.locator(PLOT_AREA).boundingBox())!
   const at = (fx: number, fy = 0.5): Pt => ({ x: Math.round(box.x + box.width * fx), y: Math.round(box.y + box.height * fy) })
   return { range: await drawnXRange(page), at }
@@ -49,9 +51,24 @@ const hours = (ms: number) => Math.round(ms / HOUR) + 0
 
 test('a tap shows the hover there; a tap outside the chart dismisses it', async ({ page }) => {
   const { range: [start, end], at } = await load(page)
+  // (diagnostics, printed only on failure: what's under the tap, and the events it made)
+  await page.evaluate(() => {
+    const log: string[] = (window as unknown as { __events: string[] }).__events = []
+    for (const t of ['touchstart', 'touchend', 'pointerdown', 'pointerup', 'pointercancel', 'mousemove', 'mousedown', 'mouseup', 'mouseleave', 'click'])
+      document.addEventListener(t, e => log.push(`${t}@${(e.target as Element).getAttribute?.('class') ?? (e.target as Element).nodeName}`), { capture: true })
+  })
   await page.touchscreen.tap(at(0.5).x, at(0.5).y)
   // Within one aggregation bin of the tapped time.
-  await expect.poll(async () => Math.abs((await hoverTime(page))! - (start + end) / 2) < HOUR).toBe(true)
+  try {
+    await expect.poll(async () => Math.abs((await hoverTime(page))! - (start + end) / 2) < HOUR).toBe(true)
+  } catch (e) {
+    console.log('tap diagnostics', JSON.stringify(await page.evaluate(({ x, y }) => ({
+      under: document.elementsFromPoint(x, y).slice(0, 4).map(el => el.getAttribute('class') ?? el.nodeName),
+      events: (window as unknown as { __events: string[] }).__events,
+      hoverNodes: document.querySelectorAll('.pltly-hover, .pltly-hover-unified').length,
+    }), at(0.5))))
+    throw e
+  }
   await page.touchscreen.tap(at(0.5).x, 5)
   await expect(page.locator(HOVER)).toHaveCount(0)
 })
