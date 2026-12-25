@@ -1110,7 +1110,6 @@ export const AwairChart = memo(function AwairChart(
           disableTheme
           disableLegendHover
           disableSoloTrace
-          disableHoverDismiss
           xRange={xAxisRange}
           onXRangeChange={handleXRangeChange}
         />
