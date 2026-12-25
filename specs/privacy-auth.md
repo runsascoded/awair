@@ -75,7 +75,7 @@ Needed: (1) verify `fetchDeviceSeries` sends no privileged token and points at t
 
 ### F. FE changes (`www`) — the CO₂ lock UX
 
-The plan as written; the build differs in places (broker sign-in in place of `SignInPanel`, a lock pill beside the select, Log in going straight to the broker): see "FE (as built)" below.
+The plan as written; the build differs in places (broker sign-in in place of `SignInPanel`, the locked CO₂ option opening the modal): see "FE (as built)" below.
 
 CO₂ is a selectable Y-axis metric (`YAxesControl` / `useMetrics`, and a hotkey in `hotkeyConfig.ts`). For anon, make CO₂ **unavailable but invitingly so**, with a single unified sign-in/request-access flow reachable two ways:
 
@@ -126,7 +126,8 @@ Once RAC's broker was live at `auth.rbw.sh` (`~/c/rac/auth`, `specs/open-broker.
 - `consumeAuthReturn()` (called in `main.tsx` before the first render) reads and strips the callback's `?denied=` / `?error=` / `?sso=`, and puts back the URL the sign-in left from (the refusal redirect is always `/`).
 - `AccessContext`: `/whoami` (TanStack Query), only with the hint. While it's in flight, CO₂ counts as available (no flash of the stand-in for a returning viewer). With the hint and a 401, one silent attempt (`prompt=none`, at most one per 5 min, per tab), so a returning viewer whose session lapsed is signed back in without a click if the broker still knows them.
 - `lib/co2.ts` `withoutCo2`: without access, a CO₂ axis shows a stand-in: right becomes humidity (none, when the left already is humidity), left becomes temperature (humidity, when the right already is temperature). The URL keeps CO₂, so a shared link shows it to someone with access. `functions/_lib/og-chart.ts` applies the same rule (OG cards are always anonymous), and now fetches `api.air.rbw.sh`.
-- Native `<select>` options can't carry a floating tooltip, so the CO₂ option is disabled and marked 🔒, and a "🔒 CO₂" pill (`Co2Lock`) follows the right-axis select. Its tooltip (`safePolygon`, so its links are clickable) offers **Log in** (straight to the broker, no modal) and **Request access** (the modal); clicking or tapping the pill opens the modal. The CO₂ hotkeys (`c`, `Shift+C`) open the modal too.
+- The CO₂ option stays in both metric selects, labelled "🔒 CO₂". Picking it opens the modal, and the select stays on its metric (it's controlled, and the change isn't applied). The CO₂ hotkeys (`c`, `Shift+C`) open the modal too. (A first build disabled the option and put a "🔒 CO₂" pill with a Log in / Request access tooltip beside the select; a disabled option looked absent, and the pill only duplicated the modal.)
+- The modal says CO₂ is private and every other metric public, without saying what CO₂ reveals.
 - `AccessModal` states: locked ("CO₂ is private", Sign in); denied (the verified address, optional note, Request access → `POST /api/auth/request`, "Use a different account" → `account=choose`); requested; error. The DataTable drops its CO₂ column without access (it would otherwise print 0s from the stripped columns). SpeedDial has Sign in / "Signed in as … (sign out)".
 - `test/e2e/co2-gate.spec.ts` (worker mocked, shared `test/e2e/helpers/worker.ts`): anonymous lock, stand-in and table, with no `/api/auth/*` request; Log in's start URL; signed-in CO₂; a refused sign-in's restore + request POST; the silent attempt.
 
@@ -142,7 +143,7 @@ Not done: notifying the owner of a new access request (requests sit in the gate'
 - [x] Infra: GCP OAuth client + `api.air.rbw.sh` custom domain (tee); `SESSION_SECRET` generated → `.dev.vars`
 - [x] Worker: add `@open-athena/auth` (pin `4309b30`); mount `authRoutes` + broker sign-in (`oa-login`); same-site session cookie; auth migrations applied to local and remote `awair-cascade` D1
 - [x] Worker: `authLevel()`; strip `co2_*` (incl. `co2_smooth_*`) for anon in `/q`; gate `/files/*` → anon 401; credentialed CORS *(typechecks, bundles, unit-tested, local smoke 5/5 + 2 skipped; real-data `/q` checks pending deploy)*
-- [x] FE: API base `api.air.rbw.sh`; `/whoami` (hinted browsers only) + SpeedDial sign-in; disabled CO₂ option + lock pill with rTT (Log in / Request access); CO₂ hotkeys → modal; `<AccessModal>` (locked / denied + request / requested / error); DataTable CO₂ column hidden *(e2e 5/5, vitest 49, tsc + eslint clean)*
+- [x] FE: API base `api.air.rbw.sh`; `/whoami` (hinted browsers only) + SpeedDial sign-in; locked CO₂ option → modal; CO₂ hotkeys → modal; `<AccessModal>` (locked / denied + request / requested / error); DataTable CO₂ column hidden *(e2e 5/5, vitest 49, tsc + eslint clean)*
 - [x] `functions/og.ts`: fetches `api.air.rbw.sh` with no cookie; CO₂ axes use the stand-in (`withoutCo2`)
 - [ ] **Consequential (needs go-ahead):** `wrangler secret put SESSION_SECRET OA_LOGIN_CLIENT_SECRET`; deploy worker; `pnpm gating-smoke https://api.air.rbw.sh`; push `main` (www-ci deploys the FE)
 - [ ] Verify matrix above; deploy worker + FE together

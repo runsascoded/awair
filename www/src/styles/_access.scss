@@ -1,42 +1,4 @@
-// CO₂ access: the locked-CO₂ pill (`Co2Lock`), its tooltip, and the access modal (`AccessModal`).
-
-.co2-lock {
-  display: inline-flex;
-  align-items: center;
-  gap: 2px;
-  padding: 1px 6px;
-  margin-left: 4px;
-  font-size: 12px;
-  line-height: 1.4;
-  white-space: nowrap;
-  color: var(--text-secondary);
-  background: var(--bg-tertiary);
-  border: 1px dashed var(--border-primary);
-  border-radius: 999px;
-  cursor: pointer;
-
-  &:hover, &:focus-visible {
-    color: var(--text-primary);
-    border-color: var(--accent-primary);
-  }
-}
-
-.co2-lock-tip {
-  z-index: 1000;
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  padding: 6px 10px;
-  font-size: 13px;
-  color: white;
-  background: rgba(0, 0, 0, 0.9);
-  border-radius: 4px;
-  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.3);
-
-  button.link {
-    color: #8cc8ff;
-  }
-}
+// CO₂ access: the access modal (`AccessModal`).
 
 button.link {
   padding: 0;

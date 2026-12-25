@@ -2,8 +2,8 @@ import { test, expect, type Page } from '@playwright/test'
 import { mockWorker } from './helpers/worker'
 
 /**
- * CO₂ is private (specs/privacy-auth.md): an anonymous viewer sees a stand-in axis and a locked CO₂ control, whose
- * tooltip, hotkey and SpeedDial lead to sign-in at the broker; a viewer with access sees CO₂.
+ * CO₂ is private (specs/privacy-auth.md): an anonymous viewer sees a stand-in axis and a locked CO₂ option, which (like
+ * the CO₂ hotkey and the SpeedDial) leads to sign-in at the broker; a viewer with access sees CO₂.
  */
 
 const HINT = 'awair:signed-in'
@@ -33,17 +33,18 @@ test('anonymous: CO₂ is locked, its axis shows humidity, and nothing asks who 
   const right = page.locator('.legend-metric-right select')
   await expect(right).toHaveValue('humid')
   await expect(page.locator('.legend-metric-left select')).toHaveValue('temp')
-  await expect(right.locator('option[value="co2"]')).toBeDisabled()
   await expect(right.locator('option[value="co2"]')).toHaveText('🔒 CO₂')
   await expect.poll(() => tableHeaders(page)).toEqual(['Time', 'Temp (°F)', 'Humidity (%)', 'VOC (ppb)', 'PM2.5 (μg/m³)'])
 
-  // The lock's tooltip stays open on the way into it, so its links can be clicked.
-  await page.locator('.co2-lock').hover()
-  const tip = page.locator('.co2-lock-tip')
-  await expect(tip).toHaveText('CO₂ is private.Log in·Request access')
-  await tip.getByRole('button', { name: 'Request access' }).click()
+  // Picking the locked CO₂ opens the access modal; the axis stays on humidity.
+  await right.selectOption('co2')
   const modal = page.locator('.access-modal')
   await expect(modal.locator('h2')).toHaveText('CO₂ is private')
+  await expect(modal.locator('p')).toHaveText([
+    'Only people the owner has given access can see CO₂; every other metric here is public.',
+    "Sign in with Google to see it. If your account doesn't have access yet, you can request it.",
+  ])
+  await expect(right).toHaveValue('humid')
 
   await page.keyboard.press('Escape')
   await expect(modal).toHaveCount(0)
@@ -59,8 +60,8 @@ test("anonymous: Log in leaves for the broker, returning to the same view", asyn
   await mockWorker(page, { co2: false })
   const starts = await catchSignIn(page)
   await page.goto(`${VIEW}&y=tc`)
-  await page.locator('.co2-lock').hover()
-  await page.locator('.co2-lock-tip').getByRole('button', { name: 'Log in' }).click()
+  await page.locator('.legend-metric-right select').selectOption('co2')
+  await page.locator('.access-modal').getByRole('button', { name: 'Sign in' }).click()
   await expect.poll(() => starts.length).toBe(1)
   expect(Object.fromEntries(starts[0].searchParams)).toEqual({ next: `${VIEW}&y=tc` })
   expect(starts[0].origin + starts[0].pathname).toBe('https://api.air.rbw.sh/api/auth/oa')
@@ -74,7 +75,6 @@ test('signed in: CO₂ is on its axis, selectable, and in the table', async ({ p
   const right = page.locator('.legend-metric-right select')
   await expect(right).toHaveValue('co2')
   await expect(right.locator('option[value="co2"]')).toBeEnabled()
-  await expect(page.locator('.co2-lock')).toHaveCount(0)
   await expect.poll(() => tableHeaders(page)).toEqual(['Time', 'Temp (°F)', 'Humidity (%)', 'CO₂ (ppm)', 'VOC (ppb)', 'PM2.5 (μg/m³)'])
 })
 

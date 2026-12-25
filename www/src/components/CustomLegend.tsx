@@ -1,6 +1,5 @@
 import { useState, useCallback } from 'react'
 import { metricConfig, getRangeFloor } from './ChartControls'
-import { Co2Lock } from './Co2Lock'
 import { HoverableToggleButton } from './HoverableToggleButton'
 import { Tooltip } from './Tooltip'
 import { useAccess } from '../contexts/AccessContext'
@@ -88,10 +87,10 @@ function LegendDeviceItem({
   )
 }
 
-/** A metric select's options, without `exclude` (the other axis' metric); CO₂ is disabled, and marked locked, without access. */
+/** A metric select's options, without `exclude` (the other axis' metric); CO₂ is marked locked without access. */
 function metricOptions(co2: boolean, exclude?: Metric) {
   return Object.entries(metricConfig).map(([key, cfg]) => key === exclude ? null : (
-    <option key={key} value={key} disabled={key === 'co2' && !co2}>
+    <option key={key} value={key}>
       {key === 'co2' && !co2 ? '🔒' : cfg.emoji} {cfg.shortLabel}
     </option>
   ))
@@ -115,7 +114,12 @@ export function CustomLegend({
   setRangeFloors,
 }: CustomLegendProps) {
   const hasSecondary = r.val !== 'none'
-  const { co2 } = useAccess()
+  const { co2, openAccess } = useAccess()
+  /** A metric select's change; picking the locked CO₂ opens the access modal, and the select stays on its metric. */
+  const pick = <T extends string>(set: (v: T) => void) => (e: React.ChangeEvent<HTMLSelectElement>) => {
+    if (e.target.value === 'co2' && !co2) openAccess()
+    else set(e.target.value as T)
+  }
 
   // Floor editing state
   const [editingFloor, setEditingFloor] = useState<'left' | 'right' | null>(null)
@@ -178,7 +182,7 @@ export function CustomLegend({
             <>
               <select
                 value={l.val}
-                onChange={(e) => l.set(e.target.value as Metric)}
+                onChange={pick<Metric>(l.set)}
                 onMouseEnter={canHover ? () => onHover({ type: 'metric', metric: 'primary' }) : undefined}
               >
                 {metricOptions(co2)}
@@ -214,7 +218,7 @@ export function CustomLegend({
               <Tooltip content="Left Y-axis metric (Keyboard: t=Temp, c=CO₂, h=Humid, p=PM2.5, v=VOC)">
                 <select
                   value={l.val}
-                  onChange={(e) => l.set(e.target.value as Metric)}
+                  onChange={pick<Metric>(l.set)}
                   onMouseEnter={canHover ? () => onHover({ type: 'metric', metric: 'primary' }) : undefined}
                 >
                   {metricOptions(co2)}
@@ -311,13 +315,12 @@ export function CustomLegend({
               ))}
               <select
                 value={r.val}
-                onChange={(e) => r.set(e.target.value as Metric | 'none')}
+                onChange={pick<Metric | 'none'>(r.set)}
                 onMouseEnter={canHover ? () => onHover({ type: 'metric', metric: 'secondary' }) : undefined}
               >
                 <option value="none">-</option>
                 {metricOptions(co2, l.val)}
               </select>
-              {!co2 && <Co2Lock />}
             </>
           ) : (
             <>
@@ -350,14 +353,13 @@ export function CustomLegend({
               <Tooltip content="Right Y-axis metric (Keyboard: Shift+T, Shift+C, Shift+H, Shift+P, Shift+V, Shift+N=None)">
                 <select
                   value={r.val}
-                  onChange={(e) => r.set(e.target.value as Metric | 'none')}
+                  onChange={pick<Metric | 'none'>(r.set)}
                   onMouseEnter={canHover ? () => onHover({ type: 'metric', metric: 'secondary' }) : undefined}
                 >
                   <option value="none">-</option>
                   {metricOptions(co2, l.val)}
                 </select>
               </Tooltip>
-              {!co2 && <Co2Lock />}
             </>
           )}
         </div>

@@ -85,8 +85,8 @@ export function AccessModal() {
               {modal.mode === 'locked' && (
                 <>
                   <h2>CO₂ is private</h2>
-                  <p>CO₂ levels show when someone's home, so only people the owner has given access can see them. Every other metric here is public.</p>
-                  <p>Sign in with Google to see CO₂. If your account doesn't have access yet, you can request it.</p>
+                  <p>Only people the owner has given access can see CO₂; every other metric here is public.</p>
+                  <p>Sign in with Google to see it. If your account doesn't have access yet, you can request it.</p>
                   <div className="access-actions">
                     <button className="primary" onClick={() => signIn()}>Sign in</button>
                     <button onClick={closeAccess}>Not now</button>
