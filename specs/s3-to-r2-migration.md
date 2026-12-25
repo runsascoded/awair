@@ -12,6 +12,21 @@ Audit date: 2026-10-13. Recommendation: make R2 the authoritative source store, 
 - **Verification:** Python source/CLI tests and real CDK template checks cover byte identity, nanosecond timestamps, pagination, concurrent edits, failed batches, source-only repairs, device caches, month-boundary recovery, and checkpointed rollback. Cascade tests cover native reads, conditional rechecks, changed/empty/missing source input, partial repairs, and source-freshness metadata. Both Worker packages typecheck and bundle with `wrangler deploy --dry-run`. Local Lambda packaging succeeds without duplicating pandas/pyarrow from the managed layer.
 - **Remaining:** the ordered live cutover below, sustained verification, an isolated deployed native Worker ingester experiment, compute selection, and eventual S3 retirement. The spec remains pending. Disky's scan-export handoff is intentionally untouched. The README also references a public S3 OG image; retiring original-data prefixes is not authorization to delete the shared `380nwk` bucket or unrelated assets.
 
+## Live cutover (applied 2026-12-25)
+
+Authorized by Ryan 2026-12-25 ("let's finish the cutover"), after the privacy-auth work found the S3 originals anonymously readable (per-minute CO₂).
+
+1. Closed-month recheck: 45 existing R2 copies re-verified byte-for-byte; 8 newly closed months (2026-10/11 × 4 devices) copied and verified (`tmp/source-migration-recheck-20261225.json`).
+2. Gym (17617) alone: rule disabled + concurrency 0 at 14:26:29 UTC; S3 unchanged and no invocations over the following 320 s; open month copied (583,301 B, `tmp/source-cutover-17617.json`); deployed with `AWAIR_SOURCE_ROOT=r2://awair/source` (`AWAIR_DATA_PATH=r2://awair/source/awair-17617.parquet`); concurrency 1 + rule re-enabled explicitly at 14:34:25 (CloudFormation left both as paused, as predicted). First tick backfilled the 8 paused minutes; R2 original + `pyramid/…/raw/1d` tip written each minute; S3 untouched.
+3. BR, Desk, RT together after Gym validated: paused 14:38:53–58; quiescent after 320 s (RT's last run 14:38:12–14 preceded its pause); open months copied (612,405 / 648,346 / 531,226 B, each equal to S3's size at pause); deployed; resumed 14:49:30–36. All four then showed R2 `last_reading_at` < 2 min old, S3 ETags unchanged since pause, no errors.
+4. `awair-cascade` deployed with `RAW_SOURCE_ROOT = "r2://awair/source"` (version `ccc6bfe8`), and `awair-monitor` with the `SOURCE` R2 binding (version `081a21f3`). Serve `/health` afterwards: every device's pyramid rungs present, 0 pending; raw tips < 1 min old.
+5. `s3://380nwk` bucket policy narrowed: `awair-*.parquet` removed from the public `GetObject` statement (now `devices.parquet` + `awair/og-image.jpg` only; before/after in `tmp/s3-380nwk-policy-{before,after}.json`). Anonymous GETs of `awair-*/YYYY-MM.parquet` now 403.
+6. CLI default flipped: `get_source_root()` defaults to `r2://awair/source` (`AWAIR_S3_ROOT` is a legacy override), so a plain `awair lambda deploy` can't silently point a producer back at S3.
+
+Side effect: the old monitor read S3 freshness, so paused/cut-over devices raised Pushover "stale" alerts until the new monitor was deployed (~30 min window).
+
+Remaining: sustained verification; then retire (delete) the frozen S3 `awair-*/` originals, keeping the shared `380nwk` bucket and its unrelated objects; the native Worker ingester experiment and compute choice are unchanged. `www/src/components/AwairChart.test.ts` still fetches a (now private) S3 parquet.
+
 ## Prepared live cutover and rollback
 
 Deployments, schedule/concurrency changes, and replacement of authoritative data require the user's rollout authorization. The previous permission to roll out the gap fix does not itself authorize this new storage cutover. All preparation and historical copying above is complete before that gate.

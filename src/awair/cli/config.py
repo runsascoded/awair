@@ -41,18 +41,19 @@ V1 = 'https://developer-apis.awair.is/v1'
 SELF = f'{V1}/users/self'
 DEVICES = f'{SELF}/devices'
 
-# Keep the live source default until the producer cutover is verified.
-DEFAULT_S3_ROOT = 's3://380nwk'
+# Private R2 originals: authoritative since the 2026-12-25 producer cutover.
+DEFAULT_SOURCE_ROOT = 'r2://awair/source'
 
 
 def get_source_root() -> str:
     """Get the lossless source root independently of pyramid storage.
 
-    `AWAIR_SOURCE_ROOT` overrides `AWAIR_S3_ROOT`; the transitional default
-    remains S3. Private R2 originals use `r2://awair/source` and monthly
-    `awair-{id}/YYYY-MM.parquet` files, alongside `devices.parquet`.
+    `AWAIR_SOURCE_ROOT` overrides the legacy `AWAIR_S3_ROOT`; the default is
+    the private R2 originals (`r2://awair/source`): monthly
+    `awair-{id}/YYYY-MM.parquet` files, alongside `devices.parquet`. The frozen
+    S3 copies (`s3://380nwk`) are only for rollback until they're retired.
     """
-    return getenv('AWAIR_SOURCE_ROOT', getenv('AWAIR_S3_ROOT', DEFAULT_S3_ROOT)).rstrip('/')
+    return getenv('AWAIR_SOURCE_ROOT', getenv('AWAIR_S3_ROOT', DEFAULT_SOURCE_ROOT)).rstrip('/')
 
 
 def get_devices_path() -> str:

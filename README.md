@@ -70,7 +70,7 @@ Configure your Awair device via:
   - `awair data info -i "^Awair 2$"` (exact regex match)
 
 ### Data Storage Location
-Select the original-data store with `AWAIR_SOURCE_ROOT` (for example, `r2://awair/source` for private R2). `AWAIR_S3_ROOT` remains a fallback, followed by the transitional default `s3://380nwk`. Monthly originals live at `awair-{device_id}/YYYY-MM.parquet`, and the device cache is `devices.parquet`. Explicit CLI `-d` paths also support local files, S3, and R2. The derived R2 pyramid has its own configuration and is not a lossless original-data archive.
+Select the original-data store with `AWAIR_SOURCE_ROOT` (for example, `r2://awair/source` for private R2). `AWAIR_S3_ROOT` remains a legacy fallback; the default is `r2://awair/source`, authoritative since the 2026-12-25 cutover (the frozen `s3://380nwk` copies are kept only for rollback until retired). Monthly originals live at `awair-{device_id}/YYYY-MM.parquet`, and the device cache is `devices.parquet`. Explicit CLI `-d` paths also support local files, S3, and R2. The derived R2 pyramid has its own configuration and is not a lossless original-data archive.
 
 The [source migration specification] records the applied historical copies, verification, and pending live cutover. Deployment/recovery details are in [the Lambda README].
 
