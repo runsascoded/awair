@@ -4,6 +4,7 @@ import { createRoot } from 'react-dom/client'
 import 'uplot/dist/uPlot.min.css'
 import App from './App'
 import { ErrorBoundary } from './components/ErrorBoundary'
+import { consumeAuthReturn } from './lib/api'
 import { installErrorOverlay } from './lib/errorOverlay'
 import { installStaleAssetReload } from './lib/staleReload'
 
@@ -16,6 +17,10 @@ installErrorOverlay()
 // for hashed assets that no longer exist. See `lib/staleReload.ts`.
 installStaleAssetReload()
 
+// A sign-in that came back refused (`?denied=`, `?error=`, `?sso=`): read and
+// strip its markers before the app first reads the URL. See `lib/api.ts`.
+const authReturn = consumeAuthReturn()
+
 // Use plotly.js's tree-shakeable factory; includes scatter + fx + colorscale
 // essentials by default. Avoids pulling in the `image` trace (and its
 // `probe-image-size` → node `stream` dep, which vite can't resolve).
@@ -26,7 +31,7 @@ createRoot(document.getElementById('root')!).render(
   <StrictMode>
     <ErrorBoundary>
       <PlotlyProvider loader={loadPlotly} deferAutoMargin>
-        <App />
+        <App authReturn={authReturn} />
       </PlotlyProvider>
     </ErrorBoundary>
   </StrictMode>,

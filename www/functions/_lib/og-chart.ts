@@ -16,7 +16,10 @@
  * `data:image/svg+xml;base64,…`, and intentionally tight.
  */
 
-const PYRMTS_BASE = 'https://awair-serve.ryan-0dc.workers.dev/q'
+import { withoutCo2 } from '../../src/lib/co2'
+
+// Fetched with no cookie, so CO₂ never comes back: `decodeYAxes` shows its stand-in.
+const PYRMTS_BASE = 'https://api.air.rbw.sh/q'
 
 // Device-name → device-id mapping. Source of truth is
 // `s3://380nwk/devices.parquet`; hardcoded here to skip a parquet read
@@ -62,8 +65,16 @@ const DEFAULT_AXES: YAxisSpec = {
   rightAuto: false,
 }
 
+const SPECS = Object.fromEntries(Object.values(METRICS).map(m => [m.key, m])) as Record<Metric, MetricSpec>
+
+/** The card's axes, CO₂ replaced by its stand-in (`withoutCo2`): the card is public, and the worker omits CO₂ for it. */
 export function decodeYAxes(y: string | null): YAxisSpec {
-  if (!y) return DEFAULT_AXES
+  const raw = y ? decodeRawYAxes(y) : DEFAULT_AXES
+  const { l, r } = withoutCo2(raw.left.key, raw.right?.key ?? 'none')
+  return { ...raw, left: SPECS[l], right: r === 'none' ? null : SPECS[r] }
+}
+
+function decodeRawYAxes(y: string): YAxisSpec {
   const leftAuto = y.includes('a')
   const rightAuto = y.includes('A')
   const chars = y.replace(/[aA]/g, '')

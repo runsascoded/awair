@@ -5,7 +5,7 @@ import { HttpStore } from '@rdub/file-tree/stores/http'
 import { useCallback, useMemo } from 'react'
 import { BrowserRouter } from 'react-router-dom'
 import { useDevices } from '../hooks/useDevices'
-import { PYRMTS_ORIGIN } from '../services/awairService'
+import { API_ORIGIN, apiFetch } from '../lib/api'
 import './FilesPage.scss'
 
 /** Device-id segment of a pyramid key, when the key *ends* at that
@@ -50,7 +50,8 @@ const renderJson = makeJsonTreeRenderer({
  * rest of the app is router-free, so the `BrowserRouter` lives here.
  */
 export function FilesPage() {
-  const store = useMemo(() => HttpStore(`${PYRMTS_ORIGIN}/files`), [])
+  // Raw shards include CO₂, so the worker serves them only with a session cookie.
+  const store = useMemo(() => HttpStore(`${API_ORIGIN}/files`, { fetch: apiFetch }), [])
   const { devices } = useDevices()
 
   // R2 keys identify devices by id (`awair-17617`); the dashboard knows

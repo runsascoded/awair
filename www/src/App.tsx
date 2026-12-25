@@ -1,10 +1,11 @@
 import { QueryClientProvider } from '@tanstack/react-query'
 import { useCallback, useEffect, useMemo, useState } from 'react'
-import { FaGithub } from 'react-icons/fa'
+import { FaGithub, FaUser, FaUserCheck } from 'react-icons/fa'
 import { MdBrightnessAuto, MdDarkMode, MdLightMode } from 'react-icons/md'
 import { HotkeysProvider, LookupModal, Omnibar, SequenceModal, ShortcutsModal, SpeedDial } from 'use-kbd'
 import { useUrlState } from 'use-prms'
 import 'use-kbd/styles.css'
+import { AccessModal } from './components/AccessModal'
 import { AwairChart } from './components/AwairChart'
 import { DevicePoller, type DeviceDataResult } from './components/DevicePoller'
 import { FilesPage } from './components/FilesPage'
@@ -13,8 +14,10 @@ import { HealthPage } from './components/HealthPage'
 import { ShardOmnibar } from './components/ShardOmnibar'
 import { KbdTooltip } from './components/Tooltip'
 import { HOTKEY_GROUPS, HOTKEY_GROUP_ORDER } from './config/hotkeyConfig'
+import { AccessProvider, useAccess } from './contexts/AccessContext'
 import { ThemeProvider, useTheme } from './contexts/ThemeContext'
 import { useDevices } from './hooks/useDevices'
+import { type AuthReturn, signIn, signOut } from './lib/api'
 import { queryClient } from './lib/queryClient'
 import { boolParam, deviceIdsParam, timeRangeParam, refetchIntervalParam, smoothingParam } from './lib/urlParams'
 import './App.scss'
@@ -73,6 +76,7 @@ function AppContent() {
 function ChartApp() {
   const [isOgMode] = useUrlState('og', boolParam)
   const { theme, setTheme } = useTheme()
+  const { email } = useAccess()
 
   // Add og-mode class to body for CSS overrides
   useEffect(() => {
@@ -322,6 +326,14 @@ per-device=${deviceDataResults.map(r => `${r.deviceId}:${r.data.length}rows`).jo
           <>
             <SpeedDial actions={[
               { key: 'github', label: 'GitHub', icon: <FaGithub />, href: 'https://github.com/runsascoded/awair' },
+              email
+                ? {
+                  key: 'account',
+                  label: `Signed in as ${email} (sign out)`,
+                  icon: <FaUserCheck />,
+                  onClick: () => { void signOut().then(() => location.reload()) },
+                }
+                : { key: 'account', label: 'Sign in (to see CO₂)', icon: <FaUser />, onClick: () => signIn() },
               {
                 key: 'theme',
                 label: `Theme: ${theme === 'light' ? 'Light' : theme === 'dark' ? 'Dark' : 'System'}`,
@@ -346,14 +358,17 @@ per-device=${deviceDataResults.map(r => `${r.deviceId}:${r.data.length}rows`).jo
   )
 }
 
-function App() {
+function App({ authReturn }: { authReturn: AuthReturn | null }) {
   return (
     <QueryClientProvider client={queryClient}>
-      <ThemeProvider>
-        <HotkeysProvider config={{ sequenceTimeout: Infinity }}>
-          <AppContent />
-        </HotkeysProvider>
-      </ThemeProvider>
+      <AccessProvider authReturn={authReturn}>
+        <ThemeProvider>
+          <HotkeysProvider config={{ sequenceTimeout: Infinity }}>
+            <AppContent />
+            <AccessModal />
+          </HotkeysProvider>
+        </ThemeProvider>
+      </AccessProvider>
     </QueryClientProvider>
   )
 }

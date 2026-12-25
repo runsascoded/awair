@@ -1,4 +1,5 @@
 import { PyrmtsSource } from './dataSources/pyrmtsSource'
+import { API_ORIGIN } from '../lib/api'
 import { splitDate } from "../utils/dateFormat"
 import type { AwairRecord, DataSummary } from '../types/awair'
 
@@ -12,10 +13,6 @@ export interface Device {
   genesisTs?: number
 }
 
-/** `cfw/serve` origin. Serves `/q` (pyrmts pyramid queries), `/devices` (D1
- *  devices table), and `/health` (full HealthSnapshot). */
-export const PYRMTS_ORIGIN = 'https://awair-serve.ryan-0dc.workers.dev'
-
 const pyrmtsSource = new PyrmtsSource()
 
 interface DeviceResponse {
@@ -27,7 +24,7 @@ interface DeviceResponse {
 }
 
 export async function fetchDevices(): Promise<Device[]> {
-  const url = `${PYRMTS_ORIGIN}/devices`
+  const url = `${API_ORIGIN}/devices`
   console.log('🔄 Fetching devices list from /devices…')
   try {
     const response = await fetch(url, { cache: 'no-cache' })

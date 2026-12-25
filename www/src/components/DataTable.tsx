@@ -2,6 +2,7 @@ const { abs, max, min, round } = Math
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { useAction } from 'use-kbd'
 import { Tooltip } from './Tooltip'
+import { useAccess } from '../contexts/AccessContext'
 import { formatCompactDate, formatFullDate } from "../utils/dateFormat"
 
 interface AggregatedData {
@@ -97,6 +98,8 @@ export function DataTable(
 
   // Reverse the data to show most recent first (reverse chronological)
   // Filter out gap markers (count === 0) which are only used for breaking chart lines
+  // Without CO₂ access the worker omits CO₂, so its column goes too.
+  const { co2 } = useAccess()
   const reversedData = [...data].filter(isRealDataPoint).reverse()
 
   const startIdx = page * pageSize
@@ -374,7 +377,7 @@ export function DataTable(
               <th>Time</th>
               <th>Temp (°F)</th>
               <th>Humidity (%)</th>
-              <th>CO₂ (ppm)</th>
+              {co2 && <th>CO₂ (ppm)</th>}
               <th>VOC (ppb)</th>
               <th>PM2.5 (μg/m³)</th>
             </tr>
@@ -409,15 +412,17 @@ export function DataTable(
                     </Tooltip>
                   )}
                 </td>
-                <td>
-                  {isRawData ? (
-                    round(record.co2_avg)
-                  ) : (
-                    <Tooltip maxWidth={200} content={`±σ: ${round(record.co2_avg - record.co2_stddev)} - ${round(record.co2_avg + record.co2_stddev)} ppm${record.count > 1 ? ` | n = ${record.count}` : ''}`}>
-                      <span className="help-cursor">{round(record.co2_avg)}</span>
-                    </Tooltip>
-                  )}
-                </td>
+                {co2 && (
+                  <td>
+                    {isRawData ? (
+                      round(record.co2_avg)
+                    ) : (
+                      <Tooltip maxWidth={200} content={`±σ: ${round(record.co2_avg - record.co2_stddev)} - ${round(record.co2_avg + record.co2_stddev)} ppm${record.count > 1 ? ` | n = ${record.count}` : ''}`}>
+                        <span className="help-cursor">{round(record.co2_avg)}</span>
+                      </Tooltip>
+                    )}
+                  </td>
+                )}
                 <td>
                   {isRawData ? (
                     round(record.voc_avg)

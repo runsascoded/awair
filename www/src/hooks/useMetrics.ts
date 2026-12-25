@@ -1,5 +1,7 @@
 import { useCallback } from 'react'
 import { useUrlState } from 'use-prms'
+import { useAccess } from '../contexts/AccessContext'
+import { withoutCo2 } from '../lib/co2'
 import { defaultYAxesParam, type Metric } from '../lib/urlParams'
 
 export type MetricsState = {
@@ -10,9 +12,14 @@ export type MetricsState = {
 /**
  * Hook to manage Y-axes state (primary/left, secondary/right, and per-axis auto-range)
  * Persists state in URL as compact param (?y=tc for temp+CO2, ?y=tca for temp auto-range + CO2 tozero)
+ *
+ * Without CO₂ access, a CO₂ axis shows its stand-in (`withoutCo2`): the URL
+ * keeps CO₂, so the same link shows it to someone who has access.
  */
 export function useMetrics(): MetricsState {
   const [yAxes, setYAxes] = useUrlState('y', defaultYAxesParam)
+  const { co2 } = useAccess()
+  const shown = co2 ? { l: yAxes.l, r: yAxes.r } : withoutCo2(yAxes.l, yAxes.r) as { l: Metric, r: Metric | 'none' }
 
   // Left (primary) axis metric
   const setLeft = useCallback((metric: Metric) => {
@@ -36,13 +43,13 @@ export function useMetrics(): MetricsState {
 
   return {
     l: {
-      val: yAxes.l,
+      val: shown.l,
       set: setLeft,
       autoRange: yAxes.lAutoRange,
       setAutoRange: setLeftAutoRange,
     },
     r: {
-      val: yAxes.r,
+      val: shown.r,
       set: setRight,
       autoRange: yAxes.rAutoRange,
       setAutoRange: setRightAutoRange,

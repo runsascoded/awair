@@ -1,5 +1,5 @@
 import { useQuery } from '@tanstack/react-query'
-import { PYRMTS_ORIGIN } from '../services/awairService'
+import { API_ORIGIN } from '../lib/api'
 
 // Mirrors `pyrmts-cfw.health.PyramidCoverRung` — per-rung slot counts in
 // a tier's current min-cover of `[genesis, now)`.
@@ -126,7 +126,7 @@ export function useHealth() {
   return useQuery<HealthSnapshot>({
     queryKey: ['health'],
     queryFn: async () => {
-      const res = await fetch(`${PYRMTS_ORIGIN}/health`, { cache: 'no-store' })
+      const res = await fetch(`${API_ORIGIN}/health`, { cache: 'no-store' })
       if (!res.ok) throw new Error(`/health returned ${res.status}`)
       return res.json() as Promise<HealthSnapshot>
     },

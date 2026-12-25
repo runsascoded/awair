@@ -11,12 +11,11 @@
  * `<metric>_smooth` (mean) + `<metric>_smooth_stddev` on each record.
  */
 
+import { API_ORIGIN, apiFetch } from '../../lib/api'
 import type { AwairRecord } from '../../types/awair'
 import type { DataSource, FetchOptions, FetchResult } from '../dataSource'
 
 const { sqrt, max } = Math
-
-const DEFAULT_PYRMTS_URL = 'https://awair-serve.ryan-0dc.workers.dev/q'
 
 // Fallback bin budget if the caller doesn't pass one. Generous so we don't
 // silently over-aggregate at typical chart widths.
@@ -50,7 +49,7 @@ interface PyramidResponse {
 
 function pyramidUrl(): string {
   const env = (import.meta.env as Record<string, string | undefined>).VITE_PYRMTS_URL
-  return env ?? DEFAULT_PYRMTS_URL
+  return env ?? `${API_ORIGIN}/q`
 }
 
 // Telemetry sink (the cascade worker's `/event`). Records the empty-plan
@@ -169,7 +168,8 @@ export class PyrmtsSource implements DataSource {
       networkStart = performance.now()
       let resp: Response
       try {
-        resp = await fetch(url.toString())
+        // CO₂ comes back only with a session cookie (specs/privacy-auth.md).
+        resp = await apiFetch(url.toString())
       } catch (e) {
         beacon({ kind: 'client_error', ...evBase, status: 0, detail: (e as Error).message })
         throw e

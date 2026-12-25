@@ -7,6 +7,7 @@ import { ChartControls, metricConfig, getRangeFloor } from './ChartControls'
 import { CustomLegend } from './CustomLegend'
 import { DataTable } from './DataTable'
 import { ExamplesBar } from './ExamplesBar'
+import { useAccess } from '../contexts/AccessContext'
 import { TIME_WINDOWS, getWindowForDuration } from '../hooks/useDataAggregation'
 import { useLatestMode } from '../hooks/useLatestMode'
 import { useMetrics } from '../hooks/useMetrics'
@@ -109,6 +110,7 @@ export const AwairChart = memo(function AwairChart(
   // Y-axes state - combined primary + secondary + per-axis auto-range in URL (?y=tc, ?y=tca, ?y=tcaA)
   const metrics = useMetrics()
   const { l, r } = metrics
+  const { co2, openAccess } = useAccess()
 
   // Device render strategy: how to visually distinguish multiple devices
   const [deviceRenderStrategy, setDeviceRenderStrategy] = useUrlState('dr', deviceRenderStrategyParam)
@@ -427,7 +429,8 @@ export const AwairChart = memo(function AwairChart(
 
   // Left Y-axis metrics
   useAction('left:temp', { label: 'Temperature', group: 'Y-Axis Metrics', defaultBindings: ['t'], handler: () => setLeftMetric('temp') })
-  useAction('left:co2', { label: 'CO₂', group: 'Y-Axis Metrics', defaultBindings: ['c'], handler: () => setLeftMetric('co2') })
+  // Without CO₂ access, its hotkeys open the access modal rather than doing nothing.
+  useAction('left:co2', { label: 'CO₂', group: 'Y-Axis Metrics', defaultBindings: ['c'], handler: () => co2 ? setLeftMetric('co2') : openAccess() })
   useAction('left:humid', { label: 'Humidity', group: 'Y-Axis Metrics', defaultBindings: ['h'], handler: () => setLeftMetric('humid') })
   useAction('left:pm25', { label: 'PM2.5', group: 'Y-Axis Metrics', defaultBindings: ['p'], handler: () => setLeftMetric('pm25') })
   useAction('left:voc', { label: 'VOC', group: 'Y-Axis Metrics', defaultBindings: ['v'], handler: () => setLeftMetric('voc') })
@@ -435,7 +438,7 @@ export const AwairChart = memo(function AwairChart(
 
   // Right Y-axis metrics
   useAction('right:temp', { label: 'Temperature', group: 'Y-Axis Metrics', defaultBindings: ['shift+t'], handler: () => setRightMetric('temp') })
-  useAction('right:co2', { label: 'CO₂', group: 'Y-Axis Metrics', defaultBindings: ['shift+c'], handler: () => setRightMetric('co2') })
+  useAction('right:co2', { label: 'CO₂', group: 'Y-Axis Metrics', defaultBindings: ['shift+c'], handler: () => co2 ? setRightMetric('co2') : openAccess() })
   useAction('right:humid', { label: 'Humidity', group: 'Y-Axis Metrics', defaultBindings: ['shift+h'], handler: () => setRightMetric('humid') })
   useAction('right:pm25', { label: 'PM2.5', group: 'Y-Axis Metrics', defaultBindings: ['shift+p'], handler: () => setRightMetric('pm25') })
   useAction('right:voc', { label: 'VOC', group: 'Y-Axis Metrics', defaultBindings: ['shift+v'], handler: () => setRightMetric('voc') })

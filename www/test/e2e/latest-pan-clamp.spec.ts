@@ -1,37 +1,10 @@
 import { test, expect, type Page } from '@playwright/test'
+import { mockWorker } from './helpers/worker'
 
 /**
  * In Latest mode, a pan past the latest reading snaps back to Latest: the axis must show the
  * latest window again, not stay panned into the empty future (specs/pltly-x-range.md).
  */
-
-const DEVICE = { deviceId: 17617, name: 'Gym', deviceType: 'awair-element', genesisTs: 1749146400000, active: true }
-const STEP_MS = 5 * 60 * 1000
-
-async function mockWorker(page: Page) {
-  await page.route('**/devices', route => route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify([DEVICE]) }))
-  // The client's telemetry beacon (cascade `/event`): keep test runs out of the live D1.
-  await page.route('**/event', route => route.fulfill({ status: 204 }))
-  // `/q`: one synthetic row per 5 min over the asked range, ending at the last 5-min step before now.
-  await page.route(/\/q\?/, route => {
-    const url = new URL(route.request().url())
-    const from = Date.parse(url.searchParams.get('from')!)
-    const to = Math.min(Date.parse(url.searchParams.get('to')!), Date.now())
-    const records = []
-    for (let ts = Math.ceil(from / STEP_MS) * STEP_MS; ts <= to; ts += STEP_MS) {
-      const phase = ts / (6 * 3600 * 1000)
-      const values = { temp: 70 + 3 * Math.sin(phase), co2: 600 + 100 * Math.cos(phase), pm10: 5, pm25: 3, humid: 45 + 5 * Math.cos(phase), voc: 200 }
-      const row: Record<string, number> = { ts, device_id: DEVICE.deviceId }
-      for (const [m, v] of Object.entries(values)) Object.assign(row, { [`${m}_n`]: 1, [`${m}_sum`]: v, [`${m}_sumsq`]: v * v })
-      records.push(row)
-    }
-    return route.fulfill({
-      status: 200,
-      contentType: 'application/json',
-      body: JSON.stringify({ records, plan: { outputTier: '5min', outputBin: '5min', authoritativeEnd: null, segments: [] } }),
-    })
-  })
-}
 
 /** The x range plotly is drawing, as epoch ms. */
 const drawnRange = (page: Page) =>

@@ -1,7 +1,9 @@
 import { useState, useCallback } from 'react'
 import { metricConfig, getRangeFloor } from './ChartControls'
+import { Co2Lock } from './Co2Lock'
 import { HoverableToggleButton } from './HoverableToggleButton'
 import { Tooltip } from './Tooltip'
+import { useAccess } from '../contexts/AccessContext'
 import type { LegendHoverState } from './AwairChart'
 import type { MetricsState } from "../hooks/useMetrics"
 import type { Metric, RangeFloors } from "../lib/urlParams"
@@ -86,6 +88,15 @@ function LegendDeviceItem({
   )
 }
 
+/** A metric select's options, without `exclude` (the other axis' metric); CO₂ is disabled, and marked locked, without access. */
+function metricOptions(co2: boolean, exclude?: Metric) {
+  return Object.entries(metricConfig).map(([key, cfg]) => key === exclude ? null : (
+    <option key={key} value={key} disabled={key === 'co2' && !co2}>
+      {key === 'co2' && !co2 ? '🔒' : cfg.emoji} {cfg.shortLabel}
+    </option>
+  ))
+}
+
 /**
  * Custom legend metric controls positioned above Plotly's built-in legend.
  * Replaces the annotation labels with interactive dropdowns + auto-range icon buttons.
@@ -104,6 +115,7 @@ export function CustomLegend({
   setRangeFloors,
 }: CustomLegendProps) {
   const hasSecondary = r.val !== 'none'
+  const { co2 } = useAccess()
 
   // Floor editing state
   const [editingFloor, setEditingFloor] = useState<'left' | 'right' | null>(null)
@@ -169,11 +181,7 @@ export function CustomLegend({
                 onChange={(e) => l.set(e.target.value as Metric)}
                 onMouseEnter={canHover ? () => onHover({ type: 'metric', metric: 'primary' }) : undefined}
               >
-                {Object.entries(metricConfig).map(([key, cfg]) => (
-                  <option key={key} value={key}>
-                    {cfg.emoji} {cfg.shortLabel}
-                  </option>
-                ))}
+                {metricOptions(co2)}
               </select>
               {editingFloor === 'left' ? (
                 <input
@@ -209,11 +217,7 @@ export function CustomLegend({
                   onChange={(e) => l.set(e.target.value as Metric)}
                   onMouseEnter={canHover ? () => onHover({ type: 'metric', metric: 'primary' }) : undefined}
                 >
-                  {Object.entries(metricConfig).map(([key, cfg]) => (
-                    <option key={key} value={key}>
-                      {cfg.emoji} {cfg.shortLabel}
-                    </option>
-                  ))}
+                  {metricOptions(co2)}
                 </select>
               </Tooltip>
               {editingFloor === 'left' ? (
@@ -311,14 +315,9 @@ export function CustomLegend({
                 onMouseEnter={canHover ? () => onHover({ type: 'metric', metric: 'secondary' }) : undefined}
               >
                 <option value="none">-</option>
-                {Object.entries(metricConfig).map(([key, cfg]) => (
-                  key !== l.val ? (
-                    <option key={key} value={key}>
-                      {cfg.emoji} {cfg.shortLabel}
-                    </option>
-                  ) : null
-                ))}
+                {metricOptions(co2, l.val)}
               </select>
+              {!co2 && <Co2Lock />}
             </>
           ) : (
             <>
@@ -355,15 +354,10 @@ export function CustomLegend({
                   onMouseEnter={canHover ? () => onHover({ type: 'metric', metric: 'secondary' }) : undefined}
                 >
                   <option value="none">-</option>
-                  {Object.entries(metricConfig).map(([key, cfg]) => (
-                    key !== l.val ? (
-                      <option key={key} value={key}>
-                        {cfg.emoji} {cfg.shortLabel}
-                      </option>
-                    ) : null
-                  ))}
+                  {metricOptions(co2, l.val)}
                 </select>
               </Tooltip>
+              {!co2 && <Co2Lock />}
             </>
           )}
         </div>
