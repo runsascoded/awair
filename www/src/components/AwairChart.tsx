@@ -1,6 +1,7 @@
 const { abs, ceil, max } = Math
 import { generateDateTicks, Plot, useTheme as usePlotTheme } from 'pltly'
 import { SvgBackend, type SvgConfig } from 'pltly/react/svg'
+import { pan } from 'pltly/svg/modules'
 import { useState, useMemo, useCallback, useEffect, useRef, memo } from 'react'
 import { useAction, useActions } from 'use-kbd'
 import { useUrlState } from 'use-prms'
@@ -29,6 +30,9 @@ import type { Data } from 'plotly.js'
 type DataWithZorder = Data & { zorder?: number }
 
 const noop = () => {}
+
+/** The SVG backend's pan, pinch, wheel zoom and double-click reset (module-level, so the array is stable). */
+const PLOT_MODULES = [pan]
 
 /** Split band data into contiguous segments at null gaps (so Plotly doesn't interpolate across gaps) */
 function splitBandSegments(timestamps: string[], upper: (number | null)[], lower: (number | null)[]) {
@@ -1057,6 +1061,7 @@ export const AwairChart = memo(function AwairChart(
         })()}
         <Plot
           backend={SvgBackend}
+          modules={PLOT_MODULES}
           data={plotTraces}
           layout={{
             autosize: true,
