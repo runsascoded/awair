@@ -1,5 +1,5 @@
+import { Tooltip } from 'tk-tooltip'
 import { createTwoColumnRenderer, type TwoColumnRow } from 'use-kbd'
-import { Tooltip } from './Tooltip'
 
 // Metric display labels with tooltips
 const METRIC_LABELS: Record<string, TwoColumnRow['label']> = {

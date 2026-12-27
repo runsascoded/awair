@@ -1,5 +1,5 @@
+import { Tooltip } from 'tk-tooltip'
 import { KbdModal } from 'use-kbd'
-import { Tooltip } from './Tooltip'
 import { formatDuration } from '../hooks/useTimeRangeParam'
 import { formatFullDate } from "../utils/dateFormat"
 import type { DataSummary } from '../types/awair'
@@ -61,8 +61,8 @@ export function RangeWidthControl({
       {/* Row 1: Label */}
       <div className="header">
         <label className="unselectable">X Range:</label>
-        <Tooltip content={tooltipContent}>
-          <span className="info-icon">?</span>
+        <Tooltip interactive content={tooltipContent}>
+          <span className="info-icon" tabIndex={0}>?</span>
         </Tooltip>
       </div>
 

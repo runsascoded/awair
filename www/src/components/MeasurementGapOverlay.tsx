@@ -1,5 +1,5 @@
 import { useId } from 'react'
-import { Tooltip } from './Tooltip'
+import { Tooltip } from 'tk-tooltip'
 import type { FormattedMeasurementGap } from '../utils/measurementGaps'
 
 interface MeasurementGapOverlayProps {

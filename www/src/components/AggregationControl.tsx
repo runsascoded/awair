@@ -1,6 +1,6 @@
 const { ceil, round } = Math
+import { Tooltip } from 'tk-tooltip'
 import { KbdModal } from 'use-kbd'
-import { Tooltip } from './Tooltip'
 import type { TimeWindow } from '../hooks/useDataAggregation'
 
 export const PX_OPTIONS = [1, 2, 4, 8] as const
@@ -47,14 +47,14 @@ export function AggregationControl({
     <div className="control-group aggregation-section">
       <div className="header">
         <label className="unselectable">X grouping:</label>
-        <Tooltip content={<ul>
+        <Tooltip interactive content={<ul>
           <li>Raw data arrives 1/min.</li>
           <li>Points are grouped into time windows for visualization.</li>
           <li>Smaller windows show more detail, but may be noisier visually.</li>
           <li><b>Auto:</b> dynamically selects window to achieve target px/point.</li>
           <li>Press <KbdModal /> for keyboard shortcuts</li>
         </ul>}>
-          <span className="info-icon">?</span>
+          <span className="info-icon" tabIndex={0}>?</span>
         </Tooltip>
       </div>
       <div className="body">

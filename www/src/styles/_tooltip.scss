@@ -1,5 +1,16 @@
-// Tooltip content styling
-.tooltip-content {
+// `tk-tooltip`'s tips (in a portal under `<body>`, so set on `:root`); the same in both themes
+:root {
+  --tk-tip-bg: rgba(0, 0, 0, 0.9);
+  --tk-tip-fg: white;
+  --tk-tip-border: transparent;
+  --tk-tip-shadow: none;
+  --tk-tip-padding: 6px 10px;
+  --tk-tip-font-size: 13px;
+  --tk-tip-line-height: 1.6;
+  --tk-tip-max-width: 300px;
+}
+
+.tk-tip {
   ul {
     margin: 0;
     padding-left: 1.25em;

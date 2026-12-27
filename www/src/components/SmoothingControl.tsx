@@ -1,6 +1,6 @@
+import { Tooltip } from 'tk-tooltip'
 import { KbdModal } from 'use-kbd'
 import { IntervalSelect } from './IntervalSelect'
-import { Tooltip } from './Tooltip'
 import { SMOOTHING_AUTO, SMOOTHING_PRESETS } from '../lib/urlParams'
 
 interface SmoothingControlProps {
@@ -30,13 +30,13 @@ export function SmoothingControl({
     <div className="control-group smoothing-section no-footer">
       <div className="header">
         <label className="unselectable">Smoothing:</label>
-        <Tooltip content={<ul>
+        <Tooltip interactive content={<ul>
           <li>Applies a centered rolling average to smooth fluctuations.</li>
           <li>Useful for seeing trends through HVAC cycling noise.</li>
           <li><strong>Auto</strong>: window scales with the visible x-bin width (~50× bin) — picks a reasonable smoothing for any zoom level.</li>
           <li>Press <KbdModal /> for keyboard shortcuts (e.g., <code>4 H</code> for 4h)</li>
         </ul>}>
-          <span className="info-icon">?</span>
+          <span className="info-icon" tabIndex={0}>?</span>
         </Tooltip>
       </div>
       <div className="body">

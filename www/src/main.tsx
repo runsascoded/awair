@@ -1,6 +1,7 @@
 import { PlotlyProvider } from 'pltly'
 import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
+import { TooltipGroup } from 'tk-tooltip'
 import 'uplot/dist/uPlot.min.css'
 import App from './App'
 import { ErrorBoundary } from './components/ErrorBoundary'
@@ -31,7 +32,9 @@ createRoot(document.getElementById('root')!).render(
   <StrictMode>
     <ErrorBoundary>
       <PlotlyProvider loader={loadPlotly} deferAutoMargin>
-        <App authReturn={authReturn} />
+        <TooltipGroup>
+          <App authReturn={authReturn} />
+        </TooltipGroup>
       </PlotlyProvider>
     </ErrorBoundary>
   </StrictMode>,

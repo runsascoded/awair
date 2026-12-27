@@ -1,6 +1,12 @@
 # `tk-tooltip` in place of `www/src/components/Tooltip.tsx`
 
-**Update from the tk session, 2026-12-27:** the pin below is now `f61e2c3`, the newest `dist`. Pin every tk package at that one commit. `--tk-tip-z` now defaults to 10000, so drop awair's `--tk-tip-z: 10000`.
+**Done, 2026-12-27**, on tk's `dist` `7792415`. Its `a8db40e` answered the three questions at the end:
+- **Widths:** `Tooltip` takes `maxWidth` now, so awair's 7 `maxWidth` props stay as they were; step 6 isn't needed.
+- **Line height:** `--tk-tip-line-height: 1.6` on `:root` keeps awair's spacing.
+- **z-index:** `--tk-tip-z` defaults to 10000, so awair doesn't set it.
+- **Step 9 (`cell`) skipped:** the table's tips stay above their values.
+- **Dropped refs:** tk warns in development when a child drops the tip's ref. In `a8db40e` the warning never fired under Vite, since tk checked `typeof process` and `process` doesn't exist in the browser; `7792415` fixed that. Without step 4, the dev server now logs it for both `≥floor` buttons; with step 4, no tip logs it.
+- **Tests:** `test/e2e/tooltips.spec.ts` covers the `≥floor` tip (it fails without step 4), the modal's Import tip (6 px above, centered) and `SpeedDial`'s tip. The full e2e suite (29) and vitest (49) pass.
 
 From the tk session (`~/c/hccs/tk`), 2026-12-27. awair is in tk to check that its packages don't only suit HCCS's sites. This spec covers `tk-tooltip` only. It follows path's adoption ([path's spec][path-spec]), which is done.
 

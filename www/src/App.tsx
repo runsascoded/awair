@@ -2,9 +2,11 @@ import { QueryClientProvider } from '@tanstack/react-query'
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { FaGithub, FaUser, FaUserCheck } from 'react-icons/fa'
 import { MdBrightnessAuto, MdDarkMode, MdLightMode } from 'react-icons/md'
+import { AnchorTooltip, TitleTooltip } from 'tk-tooltip'
 import { HotkeysProvider, LookupModal, Omnibar, SequenceModal, ShortcutsModal, SpeedDial } from 'use-kbd'
 import { useUrlState } from 'use-prms'
 import 'use-kbd/styles.css'
+import 'tk-tooltip/style.css'
 import { AccessModal } from './components/AccessModal'
 import { AwairChart } from './components/AwairChart'
 import { DevicePoller, type DeviceDataResult } from './components/DevicePoller'
@@ -12,7 +14,6 @@ import { FilesPage } from './components/FilesPage'
 import { TableNavigationRenderer, YAxisMetricsRenderer } from './components/groupRenderers'
 import { HealthPage } from './components/HealthPage'
 import { ShardOmnibar } from './components/ShardOmnibar'
-import { KbdTooltip } from './components/Tooltip'
 import { HOTKEY_GROUPS, HOTKEY_GROUP_ORDER } from './config/hotkeyConfig'
 import { AccessProvider, useAccess } from './contexts/AccessContext'
 import { ThemeProvider, useTheme } from './contexts/ThemeContext'
@@ -324,7 +325,7 @@ per-device=${deviceDataResults.map(r => `${r.deviceId}:${r.data.length}rows`).jo
       {
         !isOgMode &&
           <>
-            <SpeedDial actions={[
+            <SpeedDial TooltipRenderer={AnchorTooltip} actions={[
               { key: 'github', label: 'GitHub', icon: <FaGithub />, href: 'https://github.com/runsascoded/awair' },
               email
                 ? {
@@ -347,7 +348,7 @@ per-device=${deviceDataResults.map(r => `${r.deviceId}:${r.data.length}rows`).jo
               groupRenderers={GROUP_RENDERERS}
               editable
               hint="Click any key to customize"
-              TooltipComponent={KbdTooltip}
+              TooltipComponent={TitleTooltip}
             />
             <Omnibar placeholder="Search actions..." maxResults={15} />
             <LookupModal />

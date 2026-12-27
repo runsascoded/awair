@@ -29,7 +29,7 @@
     "cf:deploy": "pnpm build && wrangler pages deploy"
   },
   "dependencies": {
-    "@floating-ui/react": "^0.27.13",
+    "@floating-ui/react": "^0.27.20",
     "@fortawesome/fontawesome-free": "^6.7.2",
     "@observablehq/plot": "^0.6.17",
     "@rdub/file-tree": "https://github.com/runsascoded/file-tree#314d6968f19fbd86720f54935a3a68a681cb438b",
@@ -45,6 +45,7 @@
     "react-icons": "^5.5.0",
     "react-router-dom": "^7.18.2",
     "recharts": "^3.1.0",
+    "tk-tooltip": "github:hudcostreets/tk#77924152a428a713bfb8d811630938d6c5316c7b&path:/js/packages/tk-tooltip",
     "uplot": "^1.6.32",
     "use-kbd": "^0.12.0",
     "use-prms": "^0.5.0",

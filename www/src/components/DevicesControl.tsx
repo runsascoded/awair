@@ -1,5 +1,5 @@
 import { useRef, useEffect, useState, useCallback } from 'react'
-import { Tooltip } from './Tooltip'
+import { Tooltip } from 'tk-tooltip'
 import { formatAge, useNow } from '../hooks/useNow'
 import { MAX_SELECTED_DEVICES } from '../utils/colorUtils'
 import type { Device } from '../services/awairService'
@@ -113,7 +113,7 @@ export function DevicesControl({
       <div className="header devices-header">
         <label className="unselectable">Devices:</label>
         <Tooltip content={tooltipContent}>
-          <span className="info-icon">?</span>
+          <span className="info-icon" tabIndex={0}>?</span>
         </Tooltip>
         <details
           ref={detailsRef}
@@ -178,7 +178,7 @@ export function DevicesControl({
                         ? "Use dashed lines for secondary devices"
                         : "No visual distinction between devices"
                   }>
-                    <span className="info-icon">?</span>
+                    <span className="info-icon" tabIndex={0}>?</span>
                   </Tooltip>
                 </div>
 

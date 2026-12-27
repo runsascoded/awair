@@ -1,4 +1,4 @@
-import { useState, useEffect, type ReactNode } from 'react'
+import { useState, useEffect, type ButtonHTMLAttributes, type ReactNode, type Ref } from 'react'
 
 interface HoverableToggleButtonProps {
   value: boolean
@@ -10,6 +10,7 @@ interface HoverableToggleButtonProps {
   children: ReactNode
   className?: string
   title?: string
+  ref?: Ref<HTMLButtonElement>
 }
 
 // Check if device supports hover (not a touch-only device)
@@ -38,8 +39,10 @@ export function HoverableToggleButton({
   onDoubleClick,
   children,
   className = '',
-  title
-}: HoverableToggleButtonProps) {
+  title,
+  ref,
+  ...rest
+}: HoverableToggleButtonProps & Omit<ButtonHTMLAttributes<HTMLButtonElement>, keyof HoverableToggleButtonProps>) {
   const [isHovered, setIsHovered] = useState(false)
   const [clickedWhileHovered, setClickedWhileHovered] = useState(false)
 
@@ -77,12 +80,15 @@ export function HoverableToggleButton({
   ].filter(Boolean).join(' ')
 
   return (
+    // (the rest, e.g. a tooltip's ref and handlers, reach the `<button>`; its own handlers run first)
     <button
+      {...rest}
+      ref={ref}
       className={classes}
-      onClick={handleClick}
+      onClick={e => { handleClick(); rest.onClick?.(e) }}
       onDoubleClick={onDoubleClick}
-      onMouseEnter={handleMouseEnter}
-      onMouseLeave={handleMouseLeave}
+      onMouseEnter={e => { handleMouseEnter(); rest.onMouseEnter?.(e) }}
+      onMouseLeave={e => { handleMouseLeave(); rest.onMouseLeave?.(e) }}
       title={title}
     >
       {children}

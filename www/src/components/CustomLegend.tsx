@@ -1,7 +1,7 @@
 import { useState, useCallback } from 'react'
+import { Tooltip } from 'tk-tooltip'
 import { metricConfig, getRangeFloor } from './ChartControls'
 import { HoverableToggleButton } from './HoverableToggleButton'
-import { Tooltip } from './Tooltip'
 import { useAccess } from '../contexts/AccessContext'
 import type { LegendHoverState } from './AwairChart'
 import type { MetricsState } from "../hooks/useMetrics"

@@ -1,7 +1,7 @@
 const { abs, max, min, round } = Math
 import { useCallback, useEffect, useMemo, useState } from 'react'
+import { Tooltip } from 'tk-tooltip'
 import { useAction } from 'use-kbd'
-import { Tooltip } from './Tooltip'
 import { useAccess } from '../contexts/AccessContext'
 import { formatCompactDate, formatFullDate } from "../utils/dateFormat"
 
