@@ -1080,6 +1080,9 @@ export const AwairChart = memo(function AwairChart(
             paper_bgcolor: plotColors.plotBg,
             dragmode: 'pan',
             showlegend: false,
+            // The hover box follows the legend's order, which the ±σ bands' `fill: 'tonexty'` would reverse, putting
+            // each metric's header under its rows.
+            legend: { traceorder: 'normal' },
           }}
           // One finger scrubs the hover, two pan and pinch x, a double tap resets; the wheel zooms (behind the
           // ⌘/ctrl gate above).
