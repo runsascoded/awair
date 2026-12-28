@@ -1,6 +1,6 @@
 # Awair Dashboard Web Application
 
-A real-time air quality monitoring dashboard for Awair sensors, built with React, TypeScript, and Plotly.js.
+A real-time air quality monitoring dashboard for Awair sensors, built with React, TypeScript, and [pltly]'s SVG charts.
 
 <a href="https://air.rbw.sh" target="_blank">
   <img src="https://380nwk.s3.amazonaws.com/awair/og-image.jpg" alt="Awair Dashboard" />
@@ -50,7 +50,7 @@ The app is automatically deployed to GitHub Pages on push to `main` branch when 
 
 ### Components
 
-- `AwairChart.tsx`: Main chart component with Plotly.js integration
+- `AwairChart.tsx`: Main chart component (pltly's SVG backend)
 - `ChartControls.tsx`: Device selector, time range, and metric selection controls
 - `DataTable.tsx`: Paginated data table with navigation
 - `ThemeToggle.tsx`: Theme switcher and GitHub link
@@ -103,6 +103,7 @@ Keyboard shortcuts are powered by [use-kbd].
 - `l`: Latest mode toggle
 
 [use-kbd]: https://github.com/runsascoded/use-kbd
+[pltly]: https://github.com/runsascoded/pltly
 
 ## Configuration
 

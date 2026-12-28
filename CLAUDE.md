@@ -203,7 +203,7 @@ React + TypeScript + Vite application:
   - No backend API needed - reads S3 directly
 
 - **Components**:
-  - `AwairChart.tsx`: Main Plotly.js chart with dual Y-axis support
+  - `AwairChart.tsx`: Main chart (pltly's SVG backend) with dual Y-axis support
   - `ChartControls.tsx`: Time range and metric selection
   - `AggregationControl.tsx`: X-axis grouping/aggregation settings
   - `YAxesControl.tsx`: Y-axis metric selection dropdowns
@@ -211,7 +211,6 @@ React + TypeScript + Vite application:
   - `RangeWidthControl.tsx`: Time range duration buttons
   - `DataTable.tsx`: Paginated data table
   - `ThemeToggle.tsx`: Dark/light mode switcher
-  - `Tooltip.tsx`: Reusable tooltip component
   - `DevicePoller.tsx`: Headless component for per-device smart polling
 
 - **Hooks**:

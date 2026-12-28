@@ -97,7 +97,7 @@ function metricOptions(co2: boolean, exclude?: Metric) {
 }
 
 /**
- * Custom legend metric controls positioned above Plotly's built-in legend.
+ * Custom legend metric controls, above the chart (which draws no legend of its own).
  * Replaces the annotation labels with interactive dropdowns + auto-range icon buttons.
  */
 export function CustomLegend({

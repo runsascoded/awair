@@ -1,8 +1,5 @@
-import {
-  flattenDateAll,
-  useMultiSeriesAggregation,
-  type WindowConfig,
-} from 'pltly'
+import { flattenDateAll, type WindowConfig } from 'pltly/core'
+import { useMultiSeriesAggregation } from 'pltly/react/svg'
 import { getTargetPoints } from './useDataAggregation'
 import type { AggregatedData, TimeWindow, UseDataAggregationOptions } from './useDataAggregation'
 import type { DeviceDataResult } from '../components/DevicePoller'
@@ -71,13 +68,13 @@ const NULL_ROW: Omit<AggregatedData, 'timestamp'> = {
 
 /**
  * Align a server-smoothed series to the raw-aggregated bin grid, filling
- * missing bins with null-valued rows so plotly draws a proper break in the
+ * missing bins with null-valued rows so the chart draws a proper break in the
  * smoothed line + stddev band at data gaps.
  *
  * Pyrmts drops bins where the source has no records — that's fine for the
  * raw trace because `agg-plot`'s `gapThreshold: 3` will insert nulls into
  * `aggregatedData`. But smoothed data bypasses the gap-inserting pipeline
- * (it's mapped 1:1 from server rows above), so plotly sees a smaller series
+ * (it's mapped 1:1 from server rows above), so the chart gets a smaller series
  * and connects across the gap with a straight bridging line. Snapping to the
  * raw grid gives both series the same x-values and lets nulls-in-y do the
  * gap rendering.
@@ -174,7 +171,7 @@ export function useMultiDeviceAggregation(
       ? flattenDateAll(s.smoothed, [...METRICS]) as unknown as AggregatedData[]
       : null
     const aggregatedData = flattenDateAll(s.aggregated, [...METRICS]) as unknown as AggregatedData[]
-    // Align server-smoothed to the raw grid so plotly draws proper null
+    // Align server-smoothed to the raw grid so the chart draws proper null
     // gaps in the smoothed line + stddev band. `pltlySmoothed` is already
     // gap-aware (agg-plot inserted the nulls) — pass through as-is.
     const smoothedData = serverSmoothed

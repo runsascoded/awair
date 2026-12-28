@@ -10,8 +10,9 @@
  *   script but the server responded with a MIME type of "text/html".
  *
  * The page is then half-alive: data still fetches (the main bundle is
- * already running) but the lazy `plotly.js/factory` chunk never
- * arrives, so the chart stays blank with no visible error. A manual
+ * already running) but a lazy chunk (e.g. `jq-web`, which the file
+ * browser's JSON view loads on demand) never arrives, and that view
+ * fails with no visible error. A manual
  * refresh fixes it; this does that refresh automatically.
  *
  * Guarded by a `sessionStorage` stamp so a genuinely broken deploy

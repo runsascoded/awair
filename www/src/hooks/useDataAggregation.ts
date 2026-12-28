@@ -7,7 +7,7 @@ import {
   findOptimalWindow as aggFindOptimalWindow,
   getValidWindows as aggGetValidWindows,
   type WindowConfig,
-} from 'pltly'
+} from 'pltly/core'
 import { useMemo } from 'react'
 import type { AwairRecord } from '../types/awair'
 

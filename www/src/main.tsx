@@ -1,4 +1,3 @@
-import { PlotlyProvider } from 'pltly'
 import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
 import { TooltipGroup } from 'tk-tooltip'
@@ -22,20 +21,12 @@ installStaleAssetReload()
 // strip its markers before the app first reads the URL. See `lib/api.ts`.
 const authReturn = consumeAuthReturn()
 
-// Use plotly.js's tree-shakeable factory; includes scatter + fx + colorscale
-// essentials by default. Avoids pulling in the `image` trace (and its
-// `probe-image-size` → node `stream` dep, which vite can't resolve).
-const loadPlotly = () =>
-  import('plotly.js/factory').then(({ createPlotly }) => createPlotly())
-
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
     <ErrorBoundary>
-      <PlotlyProvider loader={loadPlotly} deferAutoMargin>
-        <TooltipGroup>
-          <App authReturn={authReturn} />
-        </TooltipGroup>
-      </PlotlyProvider>
+      <TooltipGroup>
+        <App authReturn={authReturn} />
+      </TooltipGroup>
     </ErrorBoundary>
   </StrictMode>,
 )

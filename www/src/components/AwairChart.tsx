@@ -1,6 +1,6 @@
 const { abs, ceil, max } = Math
-import { generateDateTicks, Plot, useTheme as usePlotTheme } from 'pltly'
-import { SvgBackend, type SvgConfig } from 'pltly/react/svg'
+import { generateDateTicks } from 'pltly/plotly'
+import { SvgBackend, type SvgConfig, useTheme as usePlotTheme } from 'pltly/react/svg'
 import { pan } from 'pltly/svg/modules'
 import { useState, useMemo, useCallback, useEffect, useRef, memo } from 'react'
 import { useAction, useActions } from 'use-kbd'
@@ -17,24 +17,23 @@ import { useMobile } from '../hooks/useMobile'
 import { useMultiDeviceAggregation } from '../hooks/useMultiDeviceAggregation'
 import { useTimeRangeParam } from '../hooks/useTimeRangeParam'
 import { deviceRenderStrategyParam, hsvConfigParam, intFromList, rangeFloorsParam, rawOpacityParam, SMOOTHING_AUTO, smoothingParam, stddevOpacityParam, xGroupingParam } from '../lib/urlParams'
-import { formatForPlotly } from '../utils/dateFormat'
+import { formatLocal } from '../utils/dateFormat'
 import { getDeviceLineProps } from '../utils/deviceRenderStrategy'
 import type { PxOption } from './AggregationControl'
 import type { DeviceDataResult } from './DevicePoller'
 import type { Metric } from '../lib/urlParams'
 import type { Device } from '../services/awairService'
 import type { DataSummary } from '../types/awair'
-import type { Data } from 'plotly.js'
-
-// Extend Data type to include zorder (supported by plotly.js but not in @types/plotly.js); https://github.com/DefinitelyTyped/DefinitelyTyped/pull/74155 will fix
-type DataWithZorder = Data & { zorder?: number }
+import type { ScatterTrace, YAxisBase } from 'pltly/svg'
 
 const noop = () => {}
 
 /** The SVG backend's pan, pinch, wheel zoom and double-click reset (module-level, so the array is stable). */
 const PLOT_MODULES = [pan]
 
-/** Split band data into contiguous segments at null gaps (so Plotly doesn't interpolate across gaps) */
+const PLOT_CONFIG: SvgConfig = { scrollZoom: true, doubleClick: 'reset', touch: 'scrub' }
+
+/** Split band data into contiguous segments at null gaps (so a band's fill doesn't span a gap) */
 function splitBandSegments(timestamps: string[], upper: (number | null)[], lower: (number | null)[]) {
   const segments: Array<{ timestamps: string[]; upper: (number | null)[]; lower: (number | null)[] }> = []
   let cur: typeof segments[number] | null = null
@@ -200,7 +199,7 @@ export const AwairChart = memo(function AwairChart(
     const duration = hours * 60 * 60 * 1000
     const latestTime = new Date(data[0].timestamp)
     const earliestTime = new Date(latestTime.getTime() - duration)
-    const newRange: [string, string] = [formatForPlotly(earliestTime), formatForPlotly(latestTime)]
+    const newRange: [string, string] = [formatLocal(earliestTime), formatLocal(latestTime)]
     setXAxisRange(newRange, { duration })
   }, [data, setXAxisRange])
 
@@ -212,7 +211,7 @@ export const AwairChart = memo(function AwairChart(
     const newStart = new Date(center.getTime() - halfRange)
     const newEnd = new Date(center.getTime() + halfRange)
 
-    const newRange: [string, string] = [formatForPlotly(newStart), formatForPlotly(newEnd)]
+    const newRange: [string, string] = [formatLocal(newStart), formatLocal(newEnd)]
     setXAxisRange(newRange, { duration })
   }, [xAxisRange, data, setXAxisRange])
 
@@ -325,8 +324,8 @@ export const AwairChart = memo(function AwairChart(
   const handleDoubleClick = useCallback(() => {
     if (data.length > 0) {
       const fullRange: [string, string] = [
-        formatForPlotly(new Date(data[data.length - 1].timestamp)),
-        formatForPlotly(new Date(data[0].timestamp))
+        formatLocal(new Date(data[data.length - 1].timestamp)),
+        formatLocal(new Date(data[0].timestamp))
       ]
       setXAxisRange(fullRange)
     } else {
@@ -348,7 +347,7 @@ export const AwairChart = memo(function AwairChart(
     const BUFFER_MS = 60 * 1000 // 1 minute buffer
     const endTime = new Date(new Date().getTime() + BUFFER_MS)
     const startTime = new Date(endTime.getTime() - durationMs)
-    setXAxisRange([formatForPlotly(startTime), formatForPlotly(endTime)])
+    setXAxisRange([formatLocal(startTime), formatLocal(endTime)])
 
     // Use Latest mode (timestamp=null) so it auto-follows new data, but with full duration
     setTimeRangeFromProps({ timestamp: null, duration: durationMs })
@@ -380,7 +379,7 @@ export const AwairChart = memo(function AwairChart(
       }
     }
 
-    setXAxisRange([formatForPlotly(newStart), formatForPlotly(newEnd)], { duration: newDuration })
+    setXAxisRange([formatLocal(newStart), formatLocal(newEnd)], { duration: newDuration })
   }, [setXAxisRange, getAllDeviceBounds, handleDoubleClick])
 
   // Helper: set primary metric (swapping if needed)
@@ -425,7 +424,7 @@ export const AwairChart = memo(function AwairChart(
       const latestTime = new Date(data[0].timestamp)
       const newStart = new Date(latestTime.getTime() - currentWidth)
       setIgnoreNextPanCheck()
-      setXAxisRange([formatForPlotly(newStart), formatForPlotly(latestTime)])
+      setXAxisRange([formatLocal(newStart), formatLocal(latestTime)])
       setLatestModeIntended(true)
     }
   }, [latestModeIntended, setLatestModeIntended, xAxisRange, data, setIgnoreNextPanCheck, setXAxisRange])
@@ -553,7 +552,7 @@ export const AwairChart = memo(function AwairChart(
       }
     }
 
-    // Use capture phase to intercept before plotly sees it
+    // Capture phase, so the SVG backend's wheel zoom never sees an ungated wheel
     container.addEventListener('wheel', handleWheel, { capture: true })
     return () => container.removeEventListener('wheel', handleWheel, { capture: true })
   }, [])
@@ -575,10 +574,9 @@ export const AwairChart = memo(function AwairChart(
   }), [isDark])
 
   // Custom tick formatting via pltly. pltly's `generateDateTicks` caps its
-  // interval ladder at 1 day — for wider ranges it'd emit one tick per day
-  // and Plotly shows them all overlapping. Above ~7 days, hand off to
-  // Plotly's built-in auto-date-ticker, which handles week/month/year
-  // stepping correctly out of the box.
+  // interval ladder at 1 day — for wider ranges it'd emit one tick per day,
+  // all overlapping. Above ~7 days, hand off to the SVG backend's own
+  // date ticker, which steps by week/month/year.
   const SEVEN_DAYS_MS = 7 * 24 * 60 * 60 * 1000
   const { tickvals, ticktext } = useMemo(() => {
     if (!xAxisRange || data.length === 0) return { tickvals: [], ticktext: [] }
@@ -620,13 +618,13 @@ export const AwairChart = memo(function AwairChart(
 
   // Generate traces for all devices, grouped by metric for better hover ordering
   const plotTraces = useMemo(() => {
-    const traces: DataWithZorder[] = []
+    const traces: ScatterTrace[] = []
 
     // Pre-compute data for all devices (raw and smoothed)
     const deviceData = displayDeviceAggregations.map((deviceAgg, deviceIdx) => {
       const { aggregatedData: rawData, smoothedData, deviceName, deviceId } = deviceAgg
-      const timestamps = rawData.map(d => formatForPlotly(new Date(d.timestamp)))
-      const smoothedTimestamps = smoothedData?.map(d => formatForPlotly(new Date(d.timestamp))) ?? []
+      const timestamps = rawData.map(d => formatLocal(new Date(d.timestamp)))
+      const smoothedTimestamps = smoothedData?.map(d => formatLocal(new Date(d.timestamp))) ?? []
 
       // Line width: thin for raw when smoothing, normal otherwise
       const rawLineWidth = hasSmoothing ? 1 : 2
@@ -722,16 +720,6 @@ export const AwairChart = memo(function AwairChart(
       }
     })
 
-    // Stable `uid` on every trace — Plotly's d3 v7 data join uses `trace.uid`
-    // as the key function; without a caller-supplied uid, Plotly falls back to
-    // index-based random uid reuse, which on trace add/remove leaves stale
-    // `g.trace` DOM nodes behind (duplicate rendered traces after toggling a
-    // device off). Keying by metric/deviceId/role makes each trace identity
-    // stable across renders so d3's exit selection removes the right nodes.
-    // Separator must be CSS-selector-safe: Plotly generates class selectors
-    // like `.cb{uid}` and chokes on `:` / `.` / other special chars.
-    const uid = (parts: (string | number)[]): string => parts.join('-')
-
     // Synthetic header trace for primary metric (invisible line, provides metric header in hover)
     if (deviceData.length > 0) {
       const d = deviceData[0]
@@ -742,8 +730,7 @@ export const AwairChart = memo(function AwairChart(
         line: { color: 'rgba(0,0,0,0)', width: 0 },
         showlegend: false,
         hovertemplate: `<b>${config.label} (${config.unit})</b><extra></extra>`,
-        uid: uid(['header', 'primary', l.val]),
-      } as DataWithZorder)
+      })
     }
 
     // PRIMARY METRIC traces for all devices
@@ -760,7 +747,6 @@ export const AwairChart = memo(function AwairChart(
         name: d.legendName || `${config.label} (${config.unit})`,
         legendgroup: 'primary',
         showlegend: !hasSmoothing,  // Hide legend for raw when smoothing (smoothed trace shows legend)
-        uid: uid(['raw', 'primary', l.val, d.deviceId]),
         ...(isRawData ? {
           hovertemplate: `${d.deviceName}: %{y:.1f}<extra></extra>`
         } : hasSmoothing ? {
@@ -772,7 +758,7 @@ export const AwairChart = memo(function AwairChart(
           ])),
           hovertemplate: `${d.deviceName}: %{y:.1f} ±%{customdata[0]:.1f} (n=%{customdata[1]})<extra></extra>`
         })
-      } as DataWithZorder)
+      })
 
       // Smoothed overlay trace (thick) - only when smoothing enabled
       if (d.smoothedData && d.primarySmoothedLineProps) {
@@ -789,8 +775,7 @@ export const AwairChart = memo(function AwairChart(
             rec.count
           ])),
           hovertemplate: `${d.deviceName}: %{y:.1f} ±%{customdata[0]:.1f} (n=%{customdata[1]})<extra></extra>`,
-          uid: uid(['smoothed', 'primary', l.val, d.deviceId]),
-        } as DataWithZorder)
+        })
       }
     })
 
@@ -803,7 +788,6 @@ export const AwairChart = memo(function AwairChart(
         mode: 'lines',
         line: { color: 'rgba(0,0,0,0)', width: 0 },
         showlegend: false,
-        uid: uid(['header', 'secondary', r.val]),
         yaxis: 'y2',
         hovertemplate: `<b>${secondaryConfig.label} (${secondaryConfig.unit})</b><extra></extra>`
       })
@@ -824,7 +808,6 @@ export const AwairChart = memo(function AwairChart(
             legendgroup: 'secondary',
             yaxis: 'y2',
             showlegend: !hasSmoothing,
-            uid: uid(['raw', 'secondary', r.val, d.deviceId]),
             ...(isRawData ? {
               hovertemplate: `${d.deviceName}: %{y:.1f}<extra></extra>`
             } : hasSmoothing ? {
@@ -836,7 +819,7 @@ export const AwairChart = memo(function AwairChart(
               ])),
               hovertemplate: `${d.deviceName}: %{y:.1f} ±%{customdata[0]:.1f} (n=%{customdata[1]})<extra></extra>`
             })
-          } as DataWithZorder)
+          })
 
           // Smoothed overlay trace
           if (d.smoothedData && d.secondarySmoothedLineProps) {
@@ -854,15 +837,14 @@ export const AwairChart = memo(function AwairChart(
                 rec.count
               ])),
               hovertemplate: `${d.deviceName}: %{y:.1f} ±%{customdata[0]:.1f} (n=%{customdata[1]})<extra></extra>`,
-              uid: uid(['smoothed', 'secondary', r.val, d.deviceId]),
-            } as DataWithZorder)
+            })
           }
         }
       })
     }
 
     // Stddev fill regions (±σ shaded areas) - from smoothed data when available
-    // Split into segments at gaps (null values) so Plotly doesn't interpolate across gaps
+    // Split into segments at gaps (null values) so a band's fill doesn't span a gap
     if (!isRawData || hasSmoothing) {
       deviceData.forEach(d => {
         // Primary stddev bands
@@ -884,8 +866,7 @@ export const AwairChart = memo(function AwairChart(
             name: `${config.label} Lower`,
             showlegend: false,
             hoverinfo: 'skip',
-            uid: uid(['stddev', 'primary', l.val, d.deviceId, 'lower', segIdx]),
-          } as DataWithZorder)
+          })
           traces.push({
             x: seg.timestamps,
             y: seg.upper,
@@ -896,8 +877,7 @@ export const AwairChart = memo(function AwairChart(
             name: segIdx === 0 ? `±σ ${config.label}` : `±σ ${config.label} (cont)`,
             showlegend: false,
             hoverinfo: 'skip',
-            uid: uid(['stddev', 'primary', l.val, d.deviceId, 'upper', segIdx]),
-          } as DataWithZorder)
+          })
         })
 
         // Secondary stddev bands
@@ -921,8 +901,7 @@ export const AwairChart = memo(function AwairChart(
               showlegend: false,
               hoverinfo: 'skip',
               yaxis: 'y2',
-              uid: uid(['stddev', 'secondary', r.val, d.deviceId, 'lower', segIdx]),
-            } as DataWithZorder)
+            })
             traces.push({
               x: seg.timestamps,
               y: seg.upper,
@@ -934,8 +913,7 @@ export const AwairChart = memo(function AwairChart(
               showlegend: false,
               hoverinfo: 'skip',
               yaxis: 'y2',
-              uid: uid(['stddev', 'secondary', r.val, d.deviceId, 'upper', segIdx]),
-            } as DataWithZorder)
+            })
           })
         }
       })
@@ -957,7 +935,7 @@ export const AwairChart = memo(function AwairChart(
     : { tick: 11, legend: 11, annotation: 12, title: 16 }
 
   // Helper to create yaxis config
-  const createYAxisConfig = (side: 'left' | 'right', autoRange: boolean, floor: number = 0) => ({
+  const createYAxisConfig = (side: 'left' | 'right', autoRange: boolean, floor: number = 0): YAxisBase => ({
     gridcolor: side === 'left' ? plotColors.gridcolor : 'transparent',
     fixedrange: true,
     tickfont: { color: plotColors.textColor, size: fontSizes.tick },
@@ -969,7 +947,6 @@ export const AwairChart = memo(function AwairChart(
     ...(!autoRange && floor === 0 && { rangemode: 'tozero' as const }),
     // For metrics with floor > 0 (e.g., CO2 at 400ppm), use autorange:'max' to auto-scale upper bound
     ...(!autoRange && floor > 0 && { autorange: 'max' as const, range: [floor, null] }),
-    ...(side === 'right' && { overlaying: 'y' as const }),
   })
   // OG mode: fill viewport height (625px to leave room for bottom margin in 630px viewport)
   const chartHeight = isOgMode ? 625 : (isMobile ? 300 : 500)
@@ -1059,8 +1036,7 @@ export const AwairChart = memo(function AwairChart(
             />
           )
         })()}
-        <Plot
-          backend={SvgBackend}
+        <SvgBackend
           modules={PLOT_MODULES}
           data={plotTraces}
           layout={{
@@ -1079,7 +1055,7 @@ export const AwairChart = memo(function AwairChart(
               spikethickness: 0.5,
               spikecolor: plotColors.spikeColor,
               spikedash: 'solid',
-              ...({ unifiedhovertitle: { text: '%{x|%b %-d, %-I:%M%p}' } } as object),
+              unifiedhovertitle: { text: '%{x|%b %-d, %-I:%M%p}' },
               ...(tickvals.length > 0 && {
                 tickvals: tickvals,
                 ticktext: ticktext,
@@ -1087,7 +1063,7 @@ export const AwairChart = memo(function AwairChart(
               })
             },
             yaxis: createYAxisConfig('left', leftAutoRangeDisplay, getEffectiveFloor(l.val)),
-            ...(secondaryConfig && r.val !== 'none' && { yaxis2: createYAxisConfig('right', rightAutoRangeDisplay, getEffectiveFloor(r.val as Metric)) }),
+            ...(secondaryConfig && r.val !== 'none' && { yaxis2: { ...createYAxisConfig('right', rightAutoRangeDisplay, getEffectiveFloor(r.val as Metric)), overlaying: 'y' as const } }),
             margin: isOgMode
               ? { l: 50, r: 50, t: 10, b: 115 }
               : { l: 35, r: secondaryConfig ? 35 : 10, t: 5, b: 45 },
@@ -1105,13 +1081,9 @@ export const AwairChart = memo(function AwairChart(
             dragmode: 'pan',
             showlegend: false,
           }}
-          // The SVG backend: one finger scrubs the hover, two pan and pinch x, a double tap resets; the wheel
-          // zooms (behind the ⌘/ctrl gate above). `<Plot>` types `config` as plotly's, hence the cast.
-          config={{
-            scrollZoom: true,
-            doubleClick: 'reset',
-            touch: 'scrub',
-          } satisfies SvgConfig as object}
+          // One finger scrubs the hover, two pan and pinch x, a double tap resets; the wheel zooms (behind the
+          // ⌘/ctrl gate above).
+          config={PLOT_CONFIG}
           disableTheme
           disableLegendHover
           disableSoloTrace

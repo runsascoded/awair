@@ -192,7 +192,7 @@ await browser.close()
 
 **Initial results** (2025-11-28):
 - Default view (1d, 2 devices): HEAD + 128KB Range each (~265KB total parquet data)
-- Main JS bundle: 1.5MB (after plotly-basic.min.js optimization)
+- Main JS bundle: 1.5MB (after plotly-basic.min.js optimization; 888KB since plotly.js was dropped, 2026-12-28)
 - Polling with no change: HEAD only (no GET)
 - Polling with file growth: ~100KB Range request (last RG + footer, not full 128KB)
 - Previous (512KB default): ~800KB initial, ~800KB on refresh

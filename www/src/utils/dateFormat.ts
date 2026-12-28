@@ -13,9 +13,9 @@ export function splitDate(date: Date) {
 }
 
 /**
- * Format date for Plotly's x-axis (ISO-like format, local time)
+ * Format date for the chart's x-axis (ISO-like format, local time)
  */
-export function formatForPlotly(date: Date): string {
+export function formatLocal(date: Date): string {
   const { yyyy, mm, dd, HH, MM, SS } = splitDate(date)
   return `${yyyy}-${mm}-${dd} ${HH}:${MM}:${SS}`
 }

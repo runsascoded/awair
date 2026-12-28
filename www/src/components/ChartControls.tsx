@@ -2,7 +2,7 @@ import { AggregationControl } from './AggregationControl'
 import { DevicesControl } from './DevicesControl'
 import { RangeWidthControl } from './RangeWidthControl'
 import { SmoothingControl } from './SmoothingControl'
-import { formatForPlotly } from "../utils/dateFormat"
+import { formatLocal } from "../utils/dateFormat"
 import type { PxOption } from './AggregationControl'
 import type { TimeWindow } from '../hooks/useDataAggregation'
 import type { MetricsState } from "../hooks/useMetrics"
@@ -141,7 +141,7 @@ export function ChartControls({
       const currentWidth = rangeEnd.getTime() - rangeStart.getTime()
       const latestTime = new Date(data[0].timestamp)
       const newStart = new Date(latestTime.getTime() - currentWidth)
-      const newRange: [string, string] = [formatForPlotly(newStart), formatForPlotly(latestTime)]
+      const newRange: [string, string] = [formatLocal(newStart), formatLocal(latestTime)]
       setIgnoreNextPanCheck() // Don't disable Latest mode for our own update
       setXAxisRange(newRange)
       setLatestModeIntended(true)

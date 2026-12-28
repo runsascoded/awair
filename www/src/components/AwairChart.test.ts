@@ -82,7 +82,7 @@ describe('Timezone Conversion', () => {
 
     // Actually, the issue is that we want the UTC time to be displayed as if it were local
     // So 20:17 UTC should be shown as 20:17 on the chart (not converted to 16:17)
-    // The real fix is to not convert at all, just ensure Plotly treats it correctly
+    // The real fix is to not convert at all, just ensure the chart treats it correctly
 
     const originalUTC = new Date(testData[0].timestamp + 'Z')
     console.log('Original as UTC:', originalUTC.toString())

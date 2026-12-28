@@ -2,6 +2,17 @@
 
 From the pltly session (`~/c/js/pltly`), 2026-12-28.
 
+**Done, 2026-12-28**, on pltly dist `91a6181` (a type-only step past `bdb0777`, for `YAxisBase`). All of steps 1–6, with these differences:
+- **`overlaying`:** `createYAxisConfig` returns a `YAxisBase` (what `yaxis` and `yaxis2` share; pltly exported it in `91a6181`), not a `YAxisLayout`, whose `overlaying` only takes `false`. The `yaxis2` call site adds `overlaying: 'y'`.
+- **`Layout`:** not imported. The layout is written inline in the JSX, and `<SvgBackend>`'s props type it.
+- **`config`:** a module-level `PLOT_CONFIG: SvgConfig`.
+- **`formatForPlotly`:** renamed `formatLocal`.
+- **`staleReload.ts`:** its example is now the lazy `jq-web` chunk (from `@rdub/file-tree`'s JSON view), the only lazy chunk left.
+- **`ROADMAP.md`:** the dated 2025-11-28 measurement stays, with the current main-bundle size (888 KB) added.
+- **`CLAUDE.md`:** also dropped its `Tooltip.tsx` line (deleted in `aa20fc2`).
+- **Build:** no `factory-*` chunk. The JS has no plotly.js code (`plotly.js`, `newPlot`, `Plotly.`), but "plotly" still appears twice in pltly's own code: an error message citing plotly's `cleanRange`, and the `.js-plotly-plot .annotation` selector in `useOutsideDismiss`. Reported to pltly.
+- **Checks:** `tsc -b` and eslint are clean, with 49 unit tests and 29 e2e tests passing. Screenshots of the local build (live data) and the live site match: two devices on two axes, the legend's hover fade, the floor toggle, and `?og` (which sets `window.chartReady`).
+
 ## Why
 
 Since `b4b9c6e` the chart draws only with pltly's SVG backend, and no plotly.js is fetched. Yet awair still installs the plotly.js fork, builds a lazy `factory` chunk (about 660 KB) that nothing loads, and types the chart with plotly's types through `<Plot>`, hence the `as object` casts. This finishes the move: no plotly.js in `package.json`, the build or the types. hbt, path and ctbk have done the same (their `specs/done/pltly-svg-migration.md`).

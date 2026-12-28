@@ -3,11 +3,11 @@ const { abs, max, min, round } = Math
 /**
  * Multi-device rendering strategies for distinguishing between devices on charts.
  *
- * Each strategy returns Plotly line props that can be spread into trace definitions.
+ * Each strategy returns line props that can be spread into trace definitions.
  */
 
 /**
- * Plotly line properties that can be applied to traces
+ * Line properties that can be applied to traces
  */
 export interface LineProps {
   color: string
@@ -154,7 +154,7 @@ function getHsvNudgedColor(
  * @param strategy - Rendering strategy to use
  * @param width - Base line width
  * @param hsvConfig - Optional HSV nudge configuration
- * @returns Plotly line properties
+ * @returns Line properties
  */
 export function getDeviceLineProps(
   baseColor: string,

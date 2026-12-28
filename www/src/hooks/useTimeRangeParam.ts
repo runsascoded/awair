@@ -1,6 +1,6 @@
 const { abs, floor, round } = Math
 import { useCallback, useState, useRef, useEffect } from 'react'
-import { formatForPlotly } from "../utils/dateFormat"
+import { formatLocal } from "../utils/dateFormat"
 import type { AwairRecord } from '../types/awair'
 
 const MINUTE = 60 * 1000
@@ -94,7 +94,7 @@ function computeRange(
     endTime = new Date(timeRange.timestamp.getTime() + bufferMs)
   }
   const startTime = new Date(endTime.getTime() - timeRange.duration)
-  return [formatForPlotly(startTime), formatForPlotly(endTime)]
+  return [formatLocal(startTime), formatLocal(endTime)]
 }
 
 /**
@@ -183,7 +183,7 @@ export function useTimeRangeParam(
       // Add buffer so latest point isn't at edge (use current time, not cached data)
       const endTime = new Date(new Date().getTime() + bufferMs)
       const startTime = new Date(endTime.getTime() - currentDuration)
-      setXAxisRangeState([formatForPlotly(startTime), formatForPlotly(endTime)])
+      setXAxisRangeState([formatLocal(startTime), formatLocal(endTime)])
       setTimeRange({ timestamp: null, duration: currentDuration })
     } else if (xAxisRange) {
       const endTime = new Date(xAxisRange[1])
@@ -208,7 +208,7 @@ export function useTimeRangeParam(
     }
 
     const startTime = new Date(endTime.getTime() - duration)
-    setXAxisRangeState([formatForPlotly(startTime), formatForPlotly(endTime)])
+    setXAxisRangeState([formatLocal(startTime), formatLocal(endTime)])
     setTimeRange({ timestamp: wasInLatestMode ? null : endTime, duration })
   }, [xAxisRange, timeRange.timestamp, setTimeRange, bufferMs])
 

@@ -1,6 +1,6 @@
 const { abs } = Math
 import { useRef, useCallback, useMemo } from 'react'
-import { formatForPlotly } from "../utils/dateFormat"
+import { formatLocal } from "../utils/dateFormat"
 import type { AwairRecord } from '../types/awair'
 
 export function useLatestMode(
@@ -34,7 +34,7 @@ export function useLatestMode(
     const currentRangeEnd = new Date(xAxisRange[1])
 
     // Check if we have new data that's newer than current range end
-    // Use a tolerance to avoid precision issues with formatForPlotly truncating milliseconds
+    // Use a tolerance to avoid precision issues with formatLocal truncating milliseconds
     const timeDiffMs = currentLatestTime.getTime() - currentRangeEnd.getTime()
 
     // Only update if there's more than 1 minute of new data to avoid constant updates
@@ -42,7 +42,7 @@ export function useLatestMode(
       const rangeStart = new Date(xAxisRange[0])
       const rangeWidth = currentRangeEnd.getTime() - rangeStart.getTime()
       const newStart = new Date(currentLatestTime.getTime() - rangeWidth)
-      const newRange: [string, string] = [formatForPlotly(newStart), formatForPlotly(currentLatestTime)]
+      const newRange: [string, string] = [formatLocal(newStart), formatLocal(currentLatestTime)]
       ignoreLatestModeCheckRef.current = true // Don't disable Latest mode for our own updates
       prevLatestTimestamp.current = latestTimestamp // Update the previous timestamp
       return newRange
@@ -78,7 +78,7 @@ export function useLatestMode(
     const rangeWidth = rangeEnd.getTime() - rangeStart.getTime()
 
     const newStart = new Date(latestTime.getTime() - rangeWidth)
-    const newRange: [string, string] = [formatForPlotly(newStart), formatForPlotly(latestTime)]
+    const newRange: [string, string] = [formatLocal(newStart), formatLocal(latestTime)]
 
     ignoreLatestModeCheckRef.current = true // Don't trigger pan-away detection
     setLatestModeIntended(true)

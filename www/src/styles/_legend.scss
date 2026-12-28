@@ -1,4 +1,4 @@
-// Custom legend controls - positioned above Plotly legend
+// Custom legend controls, above the chart (which draws no legend of its own)
 .custom-legend-controls {
   margin: 0 1rem; // Plot left/right margin is 35px; we want to align with the outside of the y-ticks that live in that margin.
   display: flex;
