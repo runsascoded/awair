@@ -1,7 +1,4 @@
-import { parquetRead } from 'hyparquet'
 import { describe, it, expect } from 'vitest'
-
-const S3_PARQUET_URL = 'https://380nwk.s3.amazonaws.com/awair-17617/2025-11.parquet'
 
 // Mock data that matches the structure we expect
 const mockData = [
@@ -122,65 +119,4 @@ describe('Timezone Conversion', () => {
     expect(filteredData.length).toBe(1)
     expect(filteredData[0].timestamp).toBe('2025-07-13T20:17:06.484000')
   })
-})
-
-describe('S3 Data Fetching', () => {
-  it('should fetch and parse actual parquet data', async () => {
-    try {
-      console.log('Fetching parquet data from S3...')
-      const response = await fetch(S3_PARQUET_URL)
-
-      if (!response.ok) {
-        throw new Error(`HTTP ${response.status}: ${response.statusText}`)
-      }
-
-      const arrayBuffer = await response.arrayBuffer()
-      console.log('Fetched parquet file, size:', arrayBuffer.byteLength, 'bytes')
-
-      // Parse the parquet file - hyparquet returns rows as tuples [timestamp, temp, co2, pm10, pm25, humid, voc]
-      type AwairRow = [string, number, number, number, number, number, number]
-      const records: AwairRow[] = []
-      await parquetRead({
-        file: arrayBuffer,
-        onComplete: (data) => {
-          if (Array.isArray(data)) {
-            records.push(...(data as AwairRow[]))
-          }
-        }
-      })
-
-      console.log('Parsed', records.length, 'records')
-
-      if (records.length > 0) {
-        console.log('First record:', records[0])
-        console.log('Last record:', records[records.length - 1])
-
-        // Test timezone conversion on actual data
-        const firstRecord = records[0]
-        const originalTimestamp = firstRecord[0] // timestamp is index 0
-        console.log('Actual timestamp from S3:', originalTimestamp)
-
-        // Test our conversion
-        const asLocal = new Date(originalTimestamp)
-        const asUTC = new Date(originalTimestamp + 'Z')
-
-        console.log('Parsed as local:', asLocal.toString())
-        console.log('Parsed as UTC:', asUTC.toString())
-
-        // Test the chart's conversion logic
-        const utcTime = new Date(originalTimestamp + 'Z').getTime()
-        const localTimestamp = new Date(utcTime).toISOString().slice(0, 19)
-
-        console.log('Chart conversion result:', localTimestamp)
-        console.log('Chart result parsed:', new Date(localTimestamp).toString())
-      }
-
-      expect(records.length).toBeGreaterThan(0)
-
-    } catch (error) {
-      console.error('Failed to fetch or parse S3 data:', error)
-      // Don't fail the test if S3 is unavailable
-      expect(true).toBe(true)
-    }
-  }, 30000) // 30 second timeout for network request
 })

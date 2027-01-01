@@ -50,7 +50,7 @@ export interface DeviceCover {
   totalPending: number
   totalStale: number
   allComplete: boolean
-  /** Confirmed missing minute bins from reconciled S3 snapshots. */
+  /** Confirmed missing minute bins, from the raw-source snapshots (R2 `raw/_sources/*.json`). */
   dataGaps?: { start: number; end: number }[]
 }
 

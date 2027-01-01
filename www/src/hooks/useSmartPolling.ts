@@ -37,7 +37,7 @@ function formatDelay(ms: number): string {
 }
 
 export interface SmartPollingOptions {
-  /** S3 file's Last-Modified timestamp */
+  /** The latest reading's time (`FetchResult.lastModified`) */
   lastModified: Date | null
   /** Callback to trigger a refetch */
   refetch: () => Promise<unknown>

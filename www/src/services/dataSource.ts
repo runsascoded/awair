@@ -36,7 +36,7 @@ export interface FetchResult {
   records: AwairRecord[]
   /** Performance metrics */
   timing: FetchTiming
-  /** S3 file's Last-Modified timestamp (for smart polling) */
+  /** The worker's `plan.authoritativeEnd`: the latest reading it has (for smart polling) */
   lastModified?: Date
 }
 
@@ -55,7 +55,7 @@ export interface FetchTiming {
 
 // Only pyrmts-cfw is wired today. `HyparquetSource` was retired in favor of
 // pyrmts (see `specs/pyrmts-migration.md`). Type kept as a union so future
-// sources (s3-duckdb-wasm, lambda, etc.) can plug in via the same interface.
+// sources (DuckDB-WASM, etc.) can plug in via the same interface.
 export type DataSourceType = 'pyrmts-cfw'
 
 /**

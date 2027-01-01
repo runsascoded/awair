@@ -200,7 +200,7 @@ function ChartApp() {
       <div className="app">
         <div className="loading">
           <h1>Loading Awair Data...</h1>
-          <p>Fetching air quality data from S3...</p>
+          <p>Fetching air quality data...</p>
         </div>
         {/* Render pollers even during loading */}
         {deviceIdsToFetch.map(deviceId => (
