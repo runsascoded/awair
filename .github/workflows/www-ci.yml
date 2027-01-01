@@ -28,7 +28,7 @@ jobs:
 
       - uses: actions/setup-node@v4
         with:
-          node-version: '20'
+          node-version: '22'
           cache: 'pnpm'
           cache-dependency-path: 'www/pnpm-lock.yaml'
 
@@ -108,7 +108,7 @@ jobs:
           version: 10
       - uses: actions/setup-node@v4
         with:
-          node-version: '20'
+          node-version: '22'
           cache: 'pnpm'
           cache-dependency-path: 'www/pnpm-lock.yaml'
       - name: Install dependencies
@@ -129,11 +129,17 @@ jobs:
           workingDirectory: www
           command: pages deploy dist --project-name=awair-www --branch=main --commit-hash=${{ github.sha }}
       # The deployment's `/og` must be a Function's PNG, not the SPA's
-      # `index.html` (what it serves when the Functions didn't ship).
+      # `index.html` (what it serves when the Functions didn't ship). A new
+      # deployment can serve the SPA for its first seconds, so poll for ~2m.
       - name: Check Functions shipped
         env:
           URL: ${{ steps.deploy.outputs.deployment-url }}
         run: |
-          type=$(curl -sS --retry 3 --retry-all-errors -o /dev/null -w '%{content_type}' "$URL/og")
-          echo "$URL/og: $type"
-          [ "$type" = image/png ] || { echo "::error::$URL/og served '$type', not image/png: Pages Functions missing"; exit 1; }
+          for i in $(seq 24); do
+            type=$(curl -sS -o /dev/null -w '%{content_type}' "$URL/og?ci=$i" || true)
+            echo "$URL/og: $type"
+            [ "$type" = image/png ] && exit 0
+            sleep 5
+          done
+          echo "::error::$URL/og served '$type', not image/png: Pages Functions missing"
+          exit 1
