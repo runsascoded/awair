@@ -37,10 +37,17 @@ async function fingers(page: Page) {
 const path = (a: Pt[], b: Pt[], n = 8) => Array.from({ length: n }, (_, i) =>
   a.map((p, j) => ({ x: Math.round(p.x + (b[j].x - p.x) * (i + 1) / n), y: Math.round(p.y + (b[j].y - p.y) * (i + 1) / n) })))
 
-/** The hover box's title ("Dec 25, 1:55AM"), as epoch ms in the page's time zone; null when no hover shows. */
+/**
+ * The hover box's title ("Dec 25, 1:55AM"), as epoch ms in the page's time zone; null when no hover shows. The title has
+ * no year: this year's date, unless that's in the future (early January, hovering late December).
+ */
 const hoverTime = (page: Page) => page.evaluate(sel => {
   const title = document.querySelector(`${sel} .title`)?.textContent
-  return title ? new Date(`${title.replace(',', ` ${new Date().getFullYear()}`).replace(/(AM|PM)$/, ' $1')}`).getTime() : null
+  if (!title) return null
+  const inYear = (year: number) => new Date(`${title.replace(',', ` ${year}`).replace(/(AM|PM)$/, ' $1')}`).getTime()
+  const year = new Date().getFullYear()
+  const t = inYear(year)
+  return t > Date.now() + 24 * 3600 * 1000 ? inYear(year - 1) : t
 }, HOVER)
 const scrolled = (page: Page) => page.evaluate(() => window.scrollY > 0)
 const latest = (page: Page) => new URL(page.url()).searchParams.get('t') === '-3d'
