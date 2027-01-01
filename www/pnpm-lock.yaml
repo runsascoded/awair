@@ -37,11 +37,11 @@ importers:
         specifier: https://github.com/runsascoded/pltly#91a6181360ee6c99a0687632cf3ecc403965453d
         version: https://codeload.github.com/runsascoded/pltly/tar.gz/91a6181360ee6c99a0687632cf3ecc403965453d(react-dom@19.2.3(react@19.2.3))(react@19.2.3)
       pyrmts:
-        specifier: https://github.com/runsascoded/pyrmts#e75c857&path:/js/packages/pyrmts
-        version: https://codeload.github.com/runsascoded/pyrmts/tar.gz/e75c857#path:/js/packages/pyrmts(react@19.2.3)
+        specifier: https://github.com/runsascoded/pyrmts#79617a77c49b3a1c7ca1a434c33954ed9131fa2b&path:/js/packages/pyrmts
+        version: https://codeload.github.com/runsascoded/pyrmts/tar.gz/79617a77c49b3a1c7ca1a434c33954ed9131fa2b#path:/js/packages/pyrmts(react@19.2.3)
       pyrmts-react:
-        specifier: https://github.com/runsascoded/pyrmts#e75c857&path:/js/packages/pyrmts-react
-        version: https://codeload.github.com/runsascoded/pyrmts/tar.gz/e75c857#path:/js/packages/pyrmts-react(@floating-ui/react@0.27.20(react-dom@19.2.3(react@19.2.3))(react@19.2.3))(react@19.2.3)(use-kbd@0.12.0(react-dom@19.2.3(react@19.2.3))(react@19.2.3))
+        specifier: https://github.com/runsascoded/pyrmts#79617a77c49b3a1c7ca1a434c33954ed9131fa2b&path:/js/packages/pyrmts-react
+        version: https://codeload.github.com/runsascoded/pyrmts/tar.gz/79617a77c49b3a1c7ca1a434c33954ed9131fa2b#path:/js/packages/pyrmts-react(@floating-ui/react@0.27.20(react-dom@19.2.3(react@19.2.3))(react@19.2.3))(pyrmts@https://codeload.github.com/runsascoded/pyrmts/tar.gz/79617a77c49b3a1c7ca1a434c33954ed9131fa2b#path:/js/packages/pyrmts(react@19.2.3))(react@19.2.3)(use-kbd@0.12.0(react-dom@19.2.3(react@19.2.3))(react@19.2.3))
       react:
         specifier: ^19.1.0
         version: 19.2.3
@@ -3812,28 +3812,20 @@ packages:
     engines: {node: '>=18'}
     hasBin: true
 
-  pyrmts-react@https://codeload.github.com/runsascoded/pyrmts/tar.gz/e75c857#path:/js/packages/pyrmts-react:
-    resolution: {path: /js/packages/pyrmts-react, tarball: https://codeload.github.com/runsascoded/pyrmts/tar.gz/e75c857}
+  pyrmts-react@https://codeload.github.com/runsascoded/pyrmts/tar.gz/79617a77c49b3a1c7ca1a434c33954ed9131fa2b#path:/js/packages/pyrmts-react:
+    resolution: {path: /js/packages/pyrmts-react, tarball: https://codeload.github.com/runsascoded/pyrmts/tar.gz/79617a77c49b3a1c7ca1a434c33954ed9131fa2b}
     version: 0.0.0
     peerDependencies:
       '@floating-ui/react': '>=0.27'
+      pyrmts: '*'
       react: '>=18'
       use-kbd: '>=0.12'
     peerDependenciesMeta:
       use-kbd:
         optional: true
 
-  pyrmts@https://codeload.github.com/runsascoded/pyrmts/tar.gz/7b1986960929696a9918e32a1691e28d51c616bd#path:/js/packages/pyrmts:
-    resolution: {path: /js/packages/pyrmts, tarball: https://codeload.github.com/runsascoded/pyrmts/tar.gz/7b1986960929696a9918e32a1691e28d51c616bd}
-    version: 0.0.0
-    peerDependencies:
-      react: '>=18'
-    peerDependenciesMeta:
-      react:
-        optional: true
-
-  pyrmts@https://codeload.github.com/runsascoded/pyrmts/tar.gz/e75c857#path:/js/packages/pyrmts:
-    resolution: {path: /js/packages/pyrmts, tarball: https://codeload.github.com/runsascoded/pyrmts/tar.gz/e75c857}
+  pyrmts@https://codeload.github.com/runsascoded/pyrmts/tar.gz/79617a77c49b3a1c7ca1a434c33954ed9131fa2b#path:/js/packages/pyrmts:
+    resolution: {path: /js/packages/pyrmts, tarball: https://codeload.github.com/runsascoded/pyrmts/tar.gz/79617a77c49b3a1c7ca1a434c33954ed9131fa2b}
     version: 0.0.0
     peerDependencies:
       react: '>=18'
@@ -9095,24 +9087,17 @@ snapshots:
       - typescript
       - utf-8-validate
 
-  pyrmts-react@https://codeload.github.com/runsascoded/pyrmts/tar.gz/e75c857#path:/js/packages/pyrmts-react(@floating-ui/react@0.27.20(react-dom@19.2.3(react@19.2.3))(react@19.2.3))(react@19.2.3)(use-kbd@0.12.0(react-dom@19.2.3(react@19.2.3))(react@19.2.3)):
+  pyrmts-react@https://codeload.github.com/runsascoded/pyrmts/tar.gz/79617a77c49b3a1c7ca1a434c33954ed9131fa2b#path:/js/packages/pyrmts-react(@floating-ui/react@0.27.20(react-dom@19.2.3(react@19.2.3))(react@19.2.3))(pyrmts@https://codeload.github.com/runsascoded/pyrmts/tar.gz/79617a77c49b3a1c7ca1a434c33954ed9131fa2b#path:/js/packages/pyrmts(react@19.2.3))(react@19.2.3)(use-kbd@0.12.0(react-dom@19.2.3(react@19.2.3))(react@19.2.3)):
     dependencies:
       '@floating-ui/react': 0.27.20(react-dom@19.2.3(react@19.2.3))(react@19.2.3)
-      pyrmts: https://codeload.github.com/runsascoded/pyrmts/tar.gz/7b1986960929696a9918e32a1691e28d51c616bd#path:/js/packages/pyrmts(react@19.2.3)
+      pyrmts: https://codeload.github.com/runsascoded/pyrmts/tar.gz/79617a77c49b3a1c7ca1a434c33954ed9131fa2b#path:/js/packages/pyrmts(react@19.2.3)
       react: 19.2.3
     optionalDependencies:
       use-kbd: 0.12.0(react-dom@19.2.3(react@19.2.3))(react@19.2.3)
 
-  pyrmts@https://codeload.github.com/runsascoded/pyrmts/tar.gz/7b1986960929696a9918e32a1691e28d51c616bd#path:/js/packages/pyrmts(react@19.2.3):
+  pyrmts@https://codeload.github.com/runsascoded/pyrmts/tar.gz/79617a77c49b3a1c7ca1a434c33954ed9131fa2b#path:/js/packages/pyrmts(react@19.2.3):
     dependencies:
       hyparquet: https://codeload.github.com/runsascoded/hyparquet/tar.gz/0fc22700f612f32c8a6ded303bfc8d4adcc57753
-      yaml: 2.9.0
-    optionalDependencies:
-      react: 19.2.3
-
-  pyrmts@https://codeload.github.com/runsascoded/pyrmts/tar.gz/e75c857#path:/js/packages/pyrmts(react@19.2.3):
-    dependencies:
-      hyparquet: 1.28.2
       yaml: 2.9.0
     optionalDependencies:
       react: 19.2.3
