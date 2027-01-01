@@ -6,7 +6,7 @@ export default [
   ...config,
   ...tseslint.configs.recommended,
   {
-    ignores: ['test-*.mjs', 'test-*.html', 'tmp/**'],
+    ignores: ['test-*.mjs', 'test-*.html', 'tmp/**', '.wrangler/**'],
   },
   // Node.js scripts
   {

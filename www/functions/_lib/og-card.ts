@@ -7,9 +7,7 @@
  *
  * The OG endpoint accepts the same URL params as the SPA — `y` (axes),
  * `t` (time range), `d` (devices), `s` (smoothing) — and renders a
- * 1200×630 card that approximates the live chart. Phase A returns a
- * minimal "headline" card; Phase B will fetch pyrmts data and draw the
- * actual traces.
+ * 1200×630 card that approximates the live chart.
  */
 
 export const OG_W = 1200
@@ -19,25 +17,22 @@ export const OG_H = 630
 export interface OgParams {
   /** Raw query string (without leading `?`), used as the cache key. */
   rawSearch: string
-  /** Devices in display order. Empty array → all (callers can pick a default). */
-  devices: string[]
+  /** The raw `d` param, decoded as the SPA decodes it (`resolveDevices`): a leading space (`+` in the URL) adds the
+   *  default device. null → the default device. */
+  devices: string | null
   /** Encoded time range (`-6h`, `251123T0432`, etc.). null → default 1d. */
   timeRange: string | null
-  /** Encoded y-axes (`tcaA`, `pv`, etc.). null → default temp+co2. */
+  /** Encoded y-axes (`tcaA`, `pv`, etc.). null → default temp+co2 (shown as temp+humidity: `decodeYAxes`). */
   yAxes: string | null
   /** Smoothing string the worker accepts (`auto`, `3h`, `1d`, etc.). null → off. */
   smoothing: string | null
 }
 
 export function parseOgParams(search: URLSearchParams): OgParams {
-  const rawSearch = search.toString()
-  const d = search.get('d') ?? ''
-  // Devices encode with `+` as separator; the URLSearchParams `get` already
-  // unescaped `+` → space, so split on whitespace and drop empties.
-  const devices = d.trim().split(/\s+/).filter(Boolean)
   return {
-    rawSearch,
-    devices,
+    rawSearch: search.toString(),
+    // `get` has already turned `+` into a space; keep a leading one.
+    devices: search.get('d'),
     timeRange: search.get('t'),
     yAxes: search.get('y'),
     smoothing: search.get('s'),
@@ -57,20 +52,16 @@ export function formatTimeRange(t: string | null): string {
 }
 
 const METRIC_NAMES: Record<string, string> = {
-  t: 'Temp',
-  c: 'CO₂',
-  h: 'Humidity',
-  p: 'PM2.5',
-  v: 'VOC',
+  temp: 'Temp',
+  co2: 'CO₂',
+  humid: 'Humidity',
+  pm25: 'PM2.5',
+  voc: 'VOC',
 }
 
-/** Decode a y-axes token (`tcaA`) into display labels. */
-export function formatYAxes(y: string | null): string {
-  if (!y) return 'Temp + CO₂'
-  const stripped = y.replace(/[aA]/g, '')
-  const left = METRIC_NAMES[stripped[0]] ?? '?'
-  const right = stripped[1] ? METRIC_NAMES[stripped[1]] : null
-  return right ? `${left} + ${right}` : left
+/** The axes the card draws (after `decodeYAxes`' CO₂ stand-in), as a title: "Temp + Humidity". */
+export function formatYAxes(left: string, right: string | null): string {
+  return right ? `${METRIC_NAMES[left]} + ${METRIC_NAMES[right]}` : METRIC_NAMES[left]
 }
 
 export function formatSmoothing(s: string | null): string {
@@ -79,7 +70,6 @@ export function formatSmoothing(s: string | null): string {
   return `${s} smoothing`
 }
 
-export function formatDevices(devices: string[]): string {
-  if (devices.length === 0) return 'All devices'
-  return devices.map(d => d.charAt(0).toUpperCase() + d.slice(1)).join(' · ')
+export function formatDevices(names: string[]): string {
+  return names.join(' · ')
 }

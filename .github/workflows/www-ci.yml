@@ -98,17 +98,42 @@ jobs:
             echo "::error::Missing ${missing[*]}; cannot deploy to CF Pages."
             exit 1
           fi
-      # Reuse `build-and-test`'s `dist` rather than reinstalling +
-      # rebuilding: guarantees we ship exactly what the E2E suite ran
-      # against, and halves the workflow's wall-clock.
+      # `pages deploy` bundles Pages Functions (`www/functions/`: the
+      # per-URL OG `<meta>` rewrite and the `/og` image) from the checkout,
+      # with `wrangler.jsonc` and `node_modules` (`workers-og`). Without
+      # them it ships `dist` alone, and the Functions silently vanish.
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 10
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+          cache: 'pnpm'
+          cache-dependency-path: 'www/pnpm-lock.yaml'
+      - name: Install dependencies
+        working-directory: ./www
+        run: pnpm install
+      # Reuse `build-and-test`'s `dist` rather than rebuilding: guarantees
+      # we ship exactly what the E2E suite ran against.
       - uses: actions/download-artifact@v4
         with:
           name: www-dist
           path: www/dist
       - name: Deploy to Cloudflare Pages
+        id: deploy
         uses: cloudflare/wrangler-action@v3
         with:
           apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           accountId: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
           workingDirectory: www
           command: pages deploy dist --project-name=awair-www --branch=main --commit-hash=${{ github.sha }}
+      # The deployment's `/og` must be a Function's PNG, not the SPA's
+      # `index.html` (what it serves when the Functions didn't ship).
+      - name: Check Functions shipped
+        env:
+          URL: ${{ steps.deploy.outputs.deployment-url }}
+        run: |
+          type=$(curl -sS --retry 3 --retry-all-errors -o /dev/null -w '%{content_type}' "$URL/og")
+          echo "$URL/og: $type"
+          [ "$type" = image/png ] || { echo "::error::$URL/og served '$type', not image/png: Pages Functions missing"; exit 1; }

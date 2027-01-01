@@ -3,7 +3,7 @@
 /**
  * Phase B chart-rendering helpers for the OG image.
  *
- * Goal: get within shouting distance of the live Plotly chart at card
+ * Goal: get within shouting distance of the live chart at card
  * resolution. Each device-axis trace becomes (σ ribbon) + (thin raw line)
  * + (thick smoothed line). Metric base colors and the HSL-nudge
  * per-device offset are ported verbatim from
@@ -11,27 +11,19 @@
  * `src/utils/deviceRenderStrategy.ts` (hsv-nudge), so the OG card and the
  * live chart agree on which device is which color.
  *
- * Why SVG (not Plotly): Satori's renderer is HTML+`<img>` only. Plotly
- * is DOM-bound. The SVG here is hand-rolled, embedded via
+ * Why hand-rolled SVG: Satori's renderer is HTML+`<img>` only, and the
+ * live chart is DOM-bound. The SVG here is embedded via
  * `data:image/svg+xml;base64,…`, and intentionally tight.
  */
 
 import { withoutCo2 } from '../../src/lib/co2'
+import { deviceIdsParam } from '../../src/lib/urlParams'
+import type { Device } from '../../src/types/awair'
 
+const API = 'https://api.air.rbw.sh'
 // Fetched with no cookie, so CO₂ never comes back: `decodeYAxes` shows its stand-in.
-const PYRMTS_BASE = 'https://api.air.rbw.sh/q'
-
-// Device-name → device-id mapping. Source of truth is
-// `s3://380nwk/devices.parquet`; hardcoded here to skip a parquet read
-// on every OG render. Add new devices as they come online.
-const DEVICE_IDS: Record<string, number> = {
-  br: 137496,
-  gym: 17617,
-  desk: 136824,
-  rt: 137506,
-}
-
-export const DEFAULT_DEVICE_ID = DEVICE_IDS.br
+const PYRMTS_BASE = `${API}/q`
+const DEVICES_TTL_S = 3600
 
 export type Metric = 'temp' | 'co2' | 'humid' | 'pm25' | 'voc'
 
@@ -106,16 +98,16 @@ export function decodeTimeRange(t: string | null, now = new Date()): ResolvedRan
   return { from: new Date(now.getTime() - oneDayMs), to: now }
 }
 
-export function resolveDeviceIds(devices: string[]): number[] {
-  if (devices.length === 0) return [DEFAULT_DEVICE_ID]
-  return devices.map(d => DEVICE_IDS[d.toLowerCase()] ?? DEFAULT_DEVICE_ID)
+/** The worker's device list (the SPA's too), cached at the edge for an hour. */
+export async function fetchDevices(): Promise<Device[]> {
+  const resp = await fetch(`${API}/devices`, { cf: { cacheTtl: DEVICES_TTL_S, cacheEverything: true } })
+  if (!resp.ok) throw new Error(`devices ${resp.status}`)
+  return resp.json()
 }
 
-export function deviceNameForId(id: number): string {
-  for (const [name, did] of Object.entries(DEVICE_IDS)) {
-    if (did === id) return name === 'rt' ? 'RT' : name.charAt(0).toUpperCase() + name.slice(1)
-  }
-  return String(id)
+/** The `d` param's devices, decoded as the SPA decodes it: unset → the first device; `+br` → it and BR. */
+export function resolveDevices(d: string | null, devices: Device[]): Device[] {
+  return deviceIdsParam(devices).decode(d ?? undefined).map(id => devices.find(dev => dev.deviceId === id)!)
 }
 
 // pyrmts row shape — only fields we read. `_smooth_*` columns appear when
@@ -133,7 +125,7 @@ export interface DeviceSeries {
 }
 
 export async function fetchDeviceSeries(
-  deviceIds: number[],
+  devices: Device[],
   range: ResolvedRange,
   smoothing: string | null,
   binBudget: number,
@@ -147,13 +139,13 @@ export async function fetchDeviceSeries(
   // far better at card resolution than 1m raw.
   url.searchParams.set('smooth', smoothing ?? 'auto')
 
-  const fetches = deviceIds.map(async deviceId => {
+  const fetches = devices.map(async ({ deviceId, name }) => {
     const u = new URL(url.toString())
     u.searchParams.set('device_id', String(deviceId))
     const resp = await fetch(u.toString())
     if (!resp.ok) throw new Error(`pyrmts ${deviceId} ${resp.status}`)
     const body = await resp.json() as { records: PyrmtsRow[] }
-    return { deviceId, name: deviceNameForId(deviceId), records: body.records } satisfies DeviceSeries
+    return { deviceId, name, records: body.records } satisfies DeviceSeries
   })
   return Promise.all(fetches)
 }

@@ -17,9 +17,10 @@ import {
   CHART_PAD,
   decodeTimeRange,
   decodeYAxes,
+  fetchDevices,
   fetchDeviceSeries,
   renderChartSvg,
-  resolveDeviceIds,
+  resolveDevices,
   type ChartOverlay,
 } from './_lib/og-chart'
 
@@ -27,7 +28,7 @@ import {
  * Dynamic OG image for any awair view. Renders a 1200×630 card with the
  * metrics + devices + time range encoded in the request query string,
  * plus a dual-Y, σ-banded, raw+smoothed chart traced from live pyrmts
- * data. Colors and HSL-nudge mirror the live Plotly chart.
+ * data. Colors and HSL-nudge mirror the live chart.
  *
  * Satori (inside `workers-og`) requires every element with >1 child to
  * declare `display:flex` and treats inter-tag whitespace as text nodes,
@@ -39,8 +40,8 @@ import {
  * hit cache; share-link previews don't refetch pyrmts for every Slack/
  * iMessage view.
  *
- * Fallback: pyrmts errors render the headline-only card so the share
- * unfurl still works during awair-serve outages.
+ * Fallback: `/devices` or pyrmts errors render the headline-only card so
+ * the share unfurl still works during awair-serve outages.
  */
 const CACHE_TTL_S = 300
 
@@ -80,16 +81,18 @@ export const onRequest: PagesFunction = async (ctx) => {
   const params = parseOgParams(url.searchParams)
   const axes = decodeYAxes(params.yAxes)
   const range = decodeTimeRange(params.timeRange)
-  const deviceIds = resolveDeviceIds(params.devices)
 
   let chartSvgDataUrl: string | null = null
   let legendHtml = ''
   let overlay: ChartOverlay | null = null
   let leftAxisTitle: string | null = null
   let rightAxisTitle: string | null = null
+  let deviceNames: string[] = []
   try {
-    const devices = await fetchDeviceSeries(deviceIds, range, params.smoothing, 120)
-    const chartInput = buildChartInput(axes, devices, CHART_W, CHART_H, range)
+    const shown = resolveDevices(params.devices, await fetchDevices())
+    deviceNames = shown.map(d => d.name)
+    const series = await fetchDeviceSeries(shown, range, params.smoothing, 120)
+    const chartInput = buildChartInput(axes, series, CHART_W, CHART_H, range)
     chartSvgDataUrl = renderChartSvg(chartInput)
     legendHtml = renderLegend(buildLegend(chartInput))
     overlay = buildChartOverlay(chartInput)
@@ -102,8 +105,8 @@ export const onRequest: PagesFunction = async (ctx) => {
   }
 
   const html = renderCard({
-    yLabel: formatYAxes(params.yAxes),
-    deviceLabel: formatDevices(params.devices),
+    yLabel: formatYAxes(axes.left.key, axes.right?.key ?? null),
+    deviceLabel: formatDevices(deviceNames),
     rangeLabel: formatTimeRange(params.timeRange),
     smoothLabel: formatSmoothing(params.smoothing),
     chartSvgDataUrl,
