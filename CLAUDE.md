@@ -6,9 +6,10 @@ Read by Claude Code (`CLAUDE.md`) and Codex (`AGENTS.md`, a symlink to this file
 
 The `awair` project is a Python CLI tool and automated data collection system for Awair air quality sensors. It consists of:
 
-1. **AWS Lambda functions** (one per device) that fetch data from the Awair API every minute and append to device-specific S3 Parquet files
-2. **Web dashboard** (React/TypeScript) that reads Parquet files directly from S3 and visualizes air quality metrics with multi-device support
-3. **CLI tool** for manual data fetching, analysis, and multi-device Lambda deployment
+1. **AWS Lambda functions** (one per device) that fetch data from the Awair API every minute and append to device-specific monthly Parquet originals in Cloudflare R2, then write the affected daily `raw` pyramid tiles
+2. **Cloudflare Workers** (`cfw/`): `awair-cascade` (cron) builds the aggregate pyramid tiers in R2 and indexes them in D1; `awair-serve` (`api.air.rbw.sh`) serves queries, devices, health and files; `awair-monitor` (cron) alerts on stale devices
+3. **Web dashboard** (React/TypeScript, CF Pages at `air.rbw.sh`) that queries `awair-serve` and visualizes air quality metrics with multi-device support
+4. **CLI tool** for manual data fetching, analysis, and multi-device Lambda deployment
 
 ## Common Commands
 
@@ -45,7 +46,7 @@ awair gaps                    # Find timing gaps in data
 
 ```bash
 # Deploy Lambda for a device (1-minute intervals)
-# Uses AWAIR_S3_ROOT (default: s3://380nwk) for data path
+# Originals go to AWAIR_SOURCE_ROOT (default: r2://awair/source); needs R2_* credentials (src/awair/lmbda/README.md)
 AWAIR_DEVICE_ID=17617 awair lambda deploy -s awair-updater-17617 -r 1    # Gym
 AWAIR_DEVICE_ID=137496 awair lambda deploy -s awair-updater-137496 -r 1  # BR
 
@@ -67,7 +68,7 @@ aws logs tail /aws/lambda/awair-updater-137496 --follow  # BR
 ```bash
 cd www
 pnpm install                  # Install dependencies
-pnpm run dev                  # Start dev server (http://localhost:5173); don't try to run this yourself, user will have an instance running
+pnpm run dev                  # Start dev server (http://localhost:5150); don't try to run this yourself, user will have an instance running
 pnpm run build                # Build for production
 pnpm run lint                 # Lint code
 pnpm run test                 # Run tests
@@ -80,14 +81,19 @@ pnpm run test                 # Run tests
 ```
 Awair API
     ↓
-Lambda (every 1 min) → S3 (monthly parquet shards)
-    ↑                    ↓
-Python CLI         Web Dashboard (reads directly from S3)
+Lambda (every 1 min) → R2 `awair` bucket: source/awair-{id}/{YYYY-MM}.parquet (lossless originals, private)
+                                          pyramid/awair-{id}/raw/1d/… (daily raw tiles)
+                           ↓
+awair-cascade (CF cron) → pyramid/… aggregate tiers (m3 … d1), indexed in D1 `awair-cascade`
+                           ↓
+awair-serve (api.air.rbw.sh) → Web Dashboard (air.rbw.sh, CF Pages)
 
 Multi-Device Example:
-  Gym (17617):  EventBridge (1min) → Lambda → s3://380nwk/awair-17617/{YYYY-MM}.parquet
-  BR (137496):  EventBridge (1min) → Lambda → s3://380nwk/awair-137496/{YYYY-MM}.parquet
+  Gym (17617):  EventBridge (1min) → Lambda → r2://awair/source/awair-17617/{YYYY-MM}.parquet
+  BR (137496):  EventBridge (1min) → Lambda → r2://awair/source/awair-137496/{YYYY-MM}.parquet
 ```
+
+The frozen pre-2026-12-25 copies in `s3://380nwk/awair-*/` are kept only for rollback until retired (`specs/s3-to-r2-migration.md`).
 
 ### Monthly Sharding
 
@@ -101,15 +107,15 @@ Data is stored in monthly shards to reduce Lambda write amplification:
 
 #### 1. Lambda Data Updater (`src/awair/lmbda/`)
 
-The Lambda function runs on a schedule (EventBridge) and atomically updates the S3 Parquet file:
+The Lambda function runs on a schedule (EventBridge) and conditionally updates the device's monthly R2 original:
 
 - **`updater.py`**: Lambda handler (`lambda_handler()` entry point)
-  - Uses `utz.s3.atomic_edit` context manager for safe concurrent S3 updates
+  - ETag-conditional writes, with a repair intent written first and acknowledged after the pyramid tiles land (details in `src/awair/lmbda/README.md`)
   - Fetches incremental data since latest timestamp in Parquet file
   - Deduplicates and merges with existing data using `ParquetStorage`
 
 - **`app.py`**: CDK infrastructure definition
-  - Creates Lambda function with IAM permissions dynamically based on configured S3 path
+  - Creates the Lambda function; S3 data IAM permissions only for an S3 source (an R2 source uses the `R2_*` credentials)
   - Sets up EventBridge schedule (default: 1 minute, configurable via `-r` flag)
   - Uses AWS Lambda Pandas layer for pandas/pyarrow dependencies
   - Reserved concurrency of 1 (prevents race conditions)
@@ -125,10 +131,10 @@ The Lambda function runs on a schedule (EventBridge) and atomically updates the 
 
 #### 2. Storage Layer (`src/awair/storage.py`)
 
-`ParquetStorage` class provides context-managed access to Parquet files (local or S3):
+`ParquetStorage` class provides context-managed access to Parquet files (local, R2 or S3):
 
 - **Context manager pattern**: Loads on `__enter__`, saves on `__exit__` if dirty
-- **S3 support**: Works transparently with `s3://bucket/key` paths via pandas
+- **Object stores**: Works with `r2://bucket/key` and `s3://bucket/key` paths
 - **Deduplication**: `insert_air_data()` merges new records, handles conflicts
 - **Conflict handling**: Three modes: `warn` (default), `error`, `replace`
 - **Timezone handling**: Normalizes all timestamps to naive UTC
@@ -149,13 +155,13 @@ Fields: `timestamp`, `temp`, `co2`, `pm10`, `pm25`, `humid`, `voc`
 
 #### 4. Configuration (`src/awair/cli/config.py`)
 
-**S3 Root** (single config for all data storage):
-- `AWAIR_S3_ROOT` environment variable
-- Default: `s3://380nwk`
+**Source root** (lossless originals):
+- `AWAIR_SOURCE_ROOT` environment variable (legacy fallback: `AWAIR_S3_ROOT`)
+- Default: `r2://awair/source`
 
-All data files follow a fixed structure under the S3 root:
+All original files follow a fixed structure under the source root:
 ```
-{S3_ROOT}/
+{SOURCE_ROOT}/
 ├── devices.parquet             # Device registry (cached from API)
 ├── awair-17617/                # Device data (monthly shards)
 │   ├── 2025-06.parquet
@@ -165,6 +171,8 @@ All data files follow a fixed structure under the S3 root:
 │   └── ...
 └── ...
 ```
+
+The derived pyramid (`pyramid/awair-{id}/{tier}/…` in the same R2 bucket, layout in `src/awair/pyramid.yml`) is configured separately and is what the dashboard reads, via `awair-serve`.
 
 **API Token** (required):
 1. `AWAIR_TOKEN` environment variable
@@ -190,17 +198,16 @@ Device name resolution:
 - Numeric strings or integers → exact device ID match
 - Non-numeric strings → regex pattern match against device names (case-insensitive)
 - Must match exactly one device (ambiguous patterns raise an error)
-- Device list cached in `{S3_ROOT}/devices.parquet` (1 hour TTL)
+- Device list cached in `{SOURCE_ROOT}/devices.parquet` (1 hour TTL)
 - Use `awair api devices --refresh` to force refresh cache
 
 #### 5. Web Dashboard (`www/`)
 
 React + TypeScript + Vite application:
 
-- **`src/services/awairService.ts`**: Fetches Parquet files from S3
-  - Uses `hyparquet` library to read Parquet directly in browser
-  - S3 root: `https://380nwk.s3.amazonaws.com` (HTTP equivalent of `s3://380nwk`)
-  - No backend API needed - reads S3 directly
+- **`src/services/awairService.ts`** / **`dataSources/pyrmtsSource.ts`**: query `awair-serve` (`api.air.rbw.sh`)
+  - `/q` returns pre-aggregated pyramid rows for a range and bin budget (CO₂ only for a signed-in session with access)
+  - `/devices` lists devices; `/health` and `/files/*` back the health page and file browser
 
 - **Components**:
   - `AwairChart.tsx`: Main chart (pltly's SVG backend) with dual Y-axis support
@@ -214,7 +221,7 @@ React + TypeScript + Vite application:
   - `DevicePoller.tsx`: Headless component for per-device smart polling
 
 - **Hooks**:
-  - `useDevices.ts`: Fetches device list from S3
+  - `useDevices.ts`: Fetches device list from `awair-serve` `/devices`
   - `useSmartPolling.ts`: Burst retry + exponential backoff polling synced to Lambda updates
   - `useMultiDeviceAggregation.ts`: Aggregation across multiple devices
   - `useDataAggregation.ts`: Adaptive aggregation based on zoom level and container width
@@ -243,9 +250,8 @@ React + TypeScript + Vite application:
    - CDK creates: Lambda function, IAM role, EventBridge rule, CloudWatch logs
 
 3. **IAM Permissions** (`app.py:AwairLambdaStack`):
-   - Dynamically generates S3 permissions based on configured data path
-   - ARN format: `arn:aws:s3:::{bucket}/{key}` for GetObject/PutObject/DeleteObject
-   - List permission on bucket: `arn:aws:s3:::{bucket}`
+   - For an S3 source only: GetObject/PutObject/DeleteObject on `arn:aws:s3:::{bucket}/{key}`, List on the bucket
+   - An R2 source (the default) gets no S3 data permissions; it uses `R2_ACCESS_KEY_ID` / `R2_SECRET_ACCESS_KEY` / `R2_ENDPOINT_URL`
 
 ### Rate Limiting and Scheduling
 
@@ -258,19 +264,9 @@ React + TypeScript + Vite application:
 - **Reserved concurrency**: 1 per function (no concurrent executions, prevents race conditions)
 - **Backfill on rate limit recovery**: Lambda fetches with `limit=360`, API returns up to 60 min/request; gaps catch up at ~1 hour per Lambda invocation
 
-### Atomic S3 Updates
+### Conditional Source Updates
 
-The Lambda uses `utz.s3.atomic_edit` for safe concurrent updates:
-
-```python
-with atomic_edit(bucket, key, create_ok=True, download=True) as tmp_path:
-    # Work with tmp_path locally
-    with ParquetStorage(str(tmp_path)) as storage:
-        storage.insert_air_data(data)
-    # Automatically uploads on exit
-```
-
-This ensures no data loss even if multiple Lambda invocations occur (though reserved concurrency prevents this).
+Each invocation writes a repair intent (`YYYY-MM.parquet.pending.json`) before an ETag-conditional write of the monthly original, then writes and invalidates the affected daily pyramid tiles, and acknowledges the intent only after that succeeds. A later invocation replays pending intents, so a failed tile write can't strand data. Details: `src/awair/lmbda/README.md`.
 
 ## Development Workflow
 
@@ -311,41 +307,17 @@ The `lmbda/` directory is excluded from Lambda deployment packages to avoid:
 
 The CLI handles this gracefully via conditional imports in `src/awair/cli/lmbda.py`.
 
-### S3 Path Handling
+### Source Path Handling
 
-Both CLI and Lambda respect the same configuration hierarchy for S3 paths. IAM permissions are generated dynamically based on the configured path, so the system works with any S3 bucket/key combination.
+Both CLI and Lambda respect the same configuration hierarchy for source paths (`AWAIR_SOURCE_ROOT`, then the legacy `AWAIR_S3_ROOT`, then `r2://awair/source`).
 
 ### Web Dashboard Deployment
 
-The web dashboard is automatically deployed to GitHub Pages when changes are pushed to the `www/` directory on the `main` branch. It reads device-specific Parquet files directly from public S3 URLs (no API server needed). The device list is read from `s3://380nwk/devices.parquet` (populated by `awair api devices --refresh`). A device selector dropdown appears when multiple devices are configured.
+`.github/workflows/www-ci.yml` builds, lints and runs the E2E suite on pushes touching `www/`, then (on `main`) deploys `www/dist` plus the Pages Functions in `www/functions/` to the `awair-www` CF Pages project (`air.rbw.sh`). The Functions rewrite each page's `og:image` to `/og?<query>`, which renders that view's share card from live worker data.
 
 ### Data Fetching Architecture
 
-The frontend uses a `DataSource` interface (`www/src/services/dataSource.ts`) to abstract data fetching, enabling comparison of different strategies:
-
-| Source | Description | Status |
-|--------|-------------|--------|
-| `s3-hyparquet` | Direct S3 read with hyparquet library | Implemented |
-| `s3-duckdb-wasm` | Direct S3 read with DuckDB-WASM | Planned |
-| `lambda` | AWS Lambda endpoint with pandas/DuckDB | Planned |
-| `cfw` | CloudFlare Worker endpoint | Planned |
-
-**Current implementation:** Parquet files have 25 row groups (~10,200 rows each, ~7 days), enabling efficient partial fetches:
-- Initial fetch: 128KB (footer + last RG)
-- Refresh: ~122KB (from last RG start to EOF)
-- Uses `github:runsascoded/hyparquet#dist` (v1.22.1+) with `suffixStart` option
-- HAR testing tools in `www/har-test/` for performance analysis
-
-**Performance:**
-- Initial load: ~265KB total parquet data (2 devices, 1d view)
-- Refresh with no change: HEAD only (0 bytes transferred)
-- Refresh with new data: ~100KB per device
-- 85% reduction vs previous 512KB default
-
-**Alternative data sources (planned):**
-- CloudFlare Workers: ~5ms cold start
-- AWS Lambda + SnapStart: ~276ms cold start (Python 3.12+)
-- DuckDB-WASM: SQL queries, fast aggregation
+The frontend's `DataSource` interface (`www/src/services/dataSource.ts`) has one implementation, `PyrmtsSource` (`pyrmts-cfw`): each fetch asks `awair-serve` `/q` for a device's rows over a range with a bin budget, and the worker picks the pyramid tier (m3 … d1, or raw) that fits. `plan.authoritativeEnd` (the latest reading) drives smart polling.
 
 ### ROADMAP Conventions
 

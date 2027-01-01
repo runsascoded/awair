@@ -2,17 +2,17 @@
 
 Four scheduled Python Lambdas fetch sensor readings each minute. Each updates its lossless monthly original with an ETag-conditional write, then writes the affected daily `raw` pyramid tiles into R2 and invalidates downstream aggregates. Reserved concurrency is one per function; conditional writes also protect against other source writers.
 
-The source is configured independently of the derived pyramid. `AWAIR_SOURCE_ROOT=r2://awair/source` selects private R2 originals for CLI/deployment; `AWAIR_S3_ROOT` and the transitional default `s3://380nwk` continue to select S3. The deployed handler receives the device directory through `AWAIR_DATA_PATH`, and stores `YYYY-MM.parquet` beneath it. Originals preserve timestamps and all six sensor metrics. The pyramid holds minute-bin monoid states and cannot replace the original archive.
+The source is configured independently of the derived pyramid. Private R2 originals (`r2://awair/source`) are the default for CLI/deployment, authoritative since the 2026-12-25 cutover; `AWAIR_SOURCE_ROOT` overrides it, and the legacy `AWAIR_S3_ROOT` can still point at the frozen S3 copies for a rollback. The deployed handler receives the device directory through `AWAIR_DATA_PATH`, and stores `YYYY-MM.parquet` beneath it. Originals preserve timestamps and all six sensor metrics. The pyramid holds minute-bin monoid states and cannot replace the original archive.
 
 ## Prepare and deploy
 
-Production is still on S3 until the [migration procedure] is performed. Build a source package without deploying:
+Production has written R2 originals since the 2026-12-25 cutover ([migration procedure]). Build a source package without deploying:
 
 ```bash
 awair lambda deploy -n -v source
 ```
 
-After stopping the old writer and verifying its final source copy, deploy a selected device against R2:
+Deploy a selected device (`AWAIR_SOURCE_ROOT` shown explicitly; it's the default):
 
 ```bash
 AWAIR_DEVICE_ID=17617 AWAIR_SOURCE_ROOT=r2://awair/source \

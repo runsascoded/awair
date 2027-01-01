@@ -25,7 +25,9 @@ Authorized by Ryan 2026-12-25 ("let's finish the cutover"), after the privacy-au
 
 Side effect: the old monitor read S3 freshness, so paused/cut-over devices raised Pushover "stale" alerts until the new monitor was deployed (~30 min window).
 
-Remaining: sustained verification; then retire (delete) the frozen S3 `awair-*/` originals, keeping the shared `380nwk` bucket and its unrelated objects; the native Worker ingester experiment and compute choice are unchanged. `www/src/components/AwairChart.test.ts` still fetches a (now private) S3 parquet.
+Remaining: sustained verification; then retire (delete) the frozen S3 `awair-*/` originals, keeping the shared `380nwk` bucket and its unrelated objects; the native Worker ingester experiment and compute choice are unchanged.
+
+OG images, 2027-01-01: `www-ci`'s deploy job had shipped `dist` without `www/functions/` since `ca81df9` (2026-08-16), so the Pages Functions (per-URL `og:image` rewrite, `/og` cards) never ran, and every unfurl used `s3://380nwk/awair/og-image.jpg`, the hourly `awair-og` Lambda's screenshot (which had been capturing an empty chart). The deploy job now checks out and installs before `pages deploy`, and checks `/og` serves a PNG; `index.html`'s static `og:image` is `https://air.rbw.sh/og`. Once that's live, the `awair-og` stack and the S3 `awair/og-image.jpg` + `devices.parquet` objects (nothing reads the latter; the dashboard uses `/devices`) can retire with the originals. The dead S3 test in `AwairChart.test.ts` is gone.
 
 ## Prepared live cutover and rollback
 
