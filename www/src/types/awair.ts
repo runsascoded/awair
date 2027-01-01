@@ -23,3 +23,13 @@ export interface DataSummary {
   latest: string | null;
   dateRange: string;
 }
+
+export interface Device {
+  name: string
+  deviceId: number
+  deviceType: string
+  active?: boolean
+  // Milliseconds since epoch — first-of-month UTC of the device's
+  // earliest raw shard. Emitted by `cfw/serve /devices` (Phase 1b).
+  genesisTs?: number
+}

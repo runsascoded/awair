@@ -3,7 +3,7 @@
  */
 
 import { encodeTimeRange, decodeTimeRange } from './timeRangeCodec'
-import type { Device } from '../services/awairService'
+import type { Device } from '../types/awair'
 import type { Param } from 'use-prms'
 
 /**
@@ -39,12 +39,15 @@ export function intFromList<T extends number>(values: readonly T[], defaultValue
   }
 }
 
+/** A device name as the `d` param spells it: lowercase, no spaces ("RT BR" → "rtbr"). */
+const shortName = (name: string) => name.toLowerCase().replace(/\s+/g, '')
+
 /**
- * Find device by pattern (exact ID, or case-insensitive substring match)
+ * Find device by pattern (exact ID, or case-insensitive substring match on `shortName`s)
  * Requires exactly one match - warns and returns null if ambiguous
  */
 function findDeviceByPattern(pattern: string, devices: Device[]): number | null {
-  const lower = pattern.toLowerCase()
+  const lower = shortName(pattern)
 
   // Try exact numeric ID match first
   const numId = parseInt(pattern, 10)
@@ -54,13 +57,11 @@ function findDeviceByPattern(pattern: string, devices: Device[]): number | null 
   }
 
   // Try exact name match first (case-insensitive)
-  const exactMatch = devices.find(d => d.name?.toLowerCase() === lower)
+  const exactMatch = devices.find(d => d.name && shortName(d.name) === lower)
   if (exactMatch) return exactMatch.deviceId
 
   // Fall back to substring match on name
-  const nameMatches = devices.filter(d =>
-    d.name?.toLowerCase().includes(lower)
-  )
+  const nameMatches = devices.filter(d => d.name && shortName(d.name).includes(lower))
 
   if (nameMatches.length === 1) {
     return nameMatches[0].deviceId
@@ -93,10 +94,7 @@ export function deviceIdsParam(devices: Device[]): Param<number[]> {
   const idToName = new Map<number, string>()
 
   for (const device of devices) {
-    if (device.name) {
-      const shortName = device.name.toLowerCase().replace(/\s+/g, '')
-      idToName.set(device.deviceId, shortName)
-    }
+    if (device.name) idToName.set(device.deviceId, shortName(device.name))
   }
 
   // Default is first device only

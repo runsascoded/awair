@@ -1,17 +1,9 @@
 import { PyrmtsSource } from './dataSources/pyrmtsSource'
 import { API_ORIGIN } from '../lib/api'
 import { splitDate } from "../utils/dateFormat"
-import type { AwairRecord, DataSummary } from '../types/awair'
+import type { AwairRecord, DataSummary, Device } from '../types/awair'
 
-export interface Device {
-  name: string
-  deviceId: number
-  deviceType: string
-  active?: boolean
-  // Milliseconds since epoch — first-of-month UTC of the device's
-  // earliest raw shard. Emitted by `cfw/serve /devices` (Phase 1b).
-  genesisTs?: number
-}
+export type { Device } from '../types/awair'
 
 const pyrmtsSource = new PyrmtsSource()
 
